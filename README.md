@@ -14,3 +14,5 @@ Al elegir un video, `js/preparar.js` deja cortar el pedazo que se repite y bajar
 El escáner baja el video completo antes de tocarlo (con una animación sobre la foto) y guarda una copia en el celular. Con Wi-Fi adelanta hasta 3 videos (40 MB); con datos solo baja el que se escanea.
 
 El nombre de la app se cambia en `<title>` de `index.html`. La dirección, la tabla y la carpeta siguen llamándose `fotoviva`.
+
+MindAR solo encuentra la foto; para seguirla sin temblar, `js/firme.js` la alinea completa contra cada cuadro de la cámara (usa la copia en grises que ya viene en la marca, así que sirve con lo ya publicado). Si no logra alinearla, el escáner sigue solo con MindAR.

@@ -47,19 +47,18 @@
       const lib = window.Marca.cargar(); lib.catch(() => {});
       flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
       if (mio !== pase) return soltar(flujo);
-      const cam = $('escCamara'); cam.srcObject = flujo; await cam.play();
+      const cam = $('escCamara'); cam.srcObject = flujo; await cam.play(); enfocar(flujo);
       decir('Preparando el escáner…');
       // Sin fotos publicadas la cámara abre igual; simplemente no encuentra nada.
       const lista = await window.Almacen.publicadas();
       const { Controller } = lista.length ? await lib : {};
       const marcas = lista.length ? await window.Marca.juntar(lista.map(l => l.marca)) : null;
       if (mio !== pase) return soltar(flujo);
-      e = { flujo, cam, vid, lista, marcas, Controller, ctl: null, activa: -1, cargada: -1, objetivo: null, perdidaEn: 0, urls: {}, bajando: {}, avances: {}, turno: 0, mudo: false, medidas: { cuadros: 0, desde: performance.now() } };
+      e = { flujo, cam, vid, lista, marcas, Controller, ctl: null, activa: -1, cargada: -1, objetivo: null, perdidaEn: 0, urls: {}, bajando: {}, avances: {}, turno: 0, mudo: false, medidas: {}, fotos: {}, firme: -1, malos: 0, modo: '' };
       $('escPlano').hidden = true; prepararControl();
       cam.onresize = () => { if (e) prepararControl(); };
       window.addEventListener('resize', recalcular);
       if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { if (e && mio === pase) e.vela = w; else w.release(); }).catch(() => {});
-      e.pinta = requestAnimationFrame(pintar);
       decir('Apunta a una foto');
       const yo = e; window.Almacen.adelantar(lista.map(l => l.pub), () => e === yo).catch(() => {});
     } catch (err) {
@@ -69,6 +68,8 @@
       $('escError').textContent = mensajeCamara(err); $('escError').hidden = false;
     }
   }
+  // Que la cámara enfoque sola todo el tiempo, también de cerca.
+  function enfocar(f) { try { const t = f.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {}; if (c.focusMode && c.focusMode.includes('continuous')) t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); } catch (x) { /* así como está */ } }
   const soltar = (f) => f.getTracks().forEach(t => t.stop());
 
   // Crea (o rehace, si el celular se giró) el buscador para el tamaño actual de la cámara.
@@ -77,32 +78,89 @@
     const { cam } = e; const vw = cam.videoWidth, vh = cam.videoHeight; if (!vw) return;
     const k = Math.min(1, CORTO / Math.min(vw, vh)); const W = Math.round(vw * k), H = Math.round(vh * k);
     if (e.ctl && e.W === W && e.H === H) return;
-    if (e.ctl) { e.ctl.dispose(); perder(); }
+    if (e.ctl) { e.ctl.dispose(); e.firme = -1; e.q = e.vel = null; perder(); }
     e.W = W; e.H = H;
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-    x.drawImage(cam, 0, 0, W, H);
-    const ctl = new e.Controller({ inputWidth: W, inputHeight: H, maxTrack: 1, warmupTolerance: 2, missTolerance: 4,
-      onUpdate: (u) => {
-        if (!e || e.ctl !== ctl) return;
-        if (u.type === 'processDone') { e.medidas.cuadros++; x.drawImage(cam, 0, 0, W, H); }
-        else if (u.worldMatrix) ver(u.targetIndex, u.worldMatrix); else if (u.targetIndex === e.activa) perder();
-      } });
+    const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(cam, 0, 0, W, H);
+    const ctl = new e.Controller({ inputWidth: W, inputHeight: H, maxTrack: 1 });
     e.ctl = ctl; e.lienzo = c;
-    const { dimensions } = ctl.addImageTargetsFromBuffer(e.marcas); e.dims = dimensions;
-    e.proy = ctl.getProjectionMatrix(); recalcular();
-    ctl.dummyRun(c); ctl.processVideo(c);
+    const { dimensions, trackingDataList } = ctl.addImageTargetsFromBuffer(e.marcas); e.dims = dimensions; e.grises = trackingDataList.map(l => l[0]);
+    e.proy = ctl.getProjectionMatrix(); medirLienzo(1); recalcular();
+    ctl.dummyRun(c); buscar(ctl);
+    const yo = e; let i = 0; (function alista() { if (e !== yo || i >= Math.min(12, e.grises.length)) return; plantilla(i++); setTimeout(alista, 60); })();
+  }
+  const plantilla = (i) => e.fotos[i] || (e.fotos[i] = window.Firme.preparar(e.grises[i]));
+  // Lienzo donde se alinea la foto; en celulares lentos se hace más chico.
+  function medirLienzo(k) {
+    const c = document.createElement('canvas'); c.width = Math.round(e.W * k); c.height = Math.round(e.H * k);
+    const r = e.fino ? k / e.fino.k : 1; for (const l of ['q', 'vel']) if (e[l]) e[l] = e[l].map(p => [p[0] * r, p[1] * r]);
+    e.fino = { k, c, x: c.getContext('2d', { willReadFrequently: true }), cd: null }; e.lentos = [];
+  }
+  const aLienzo = (q, k) => q.map(p => [p[0] * k, p[1] * k]);
+
+  // 1) MindAR busca la foto. En cuanto la encuentra y la alineación fina la confirma, MindAR descansa.
+  async function buscar(ctl) {
+    const yo = e; const vale = () => e === yo && e.ctl === ctl; const x = e.lienzo.getContext('2d'); const todas = e.lista.map((_, i) => i);
+    let mv = null, i = -1, vistos = 0, fallas = 0; e.modo = 'buscar';
+    while (vale()) {
+      try {
+        x.drawImage(e.cam, 0, 0, e.W, e.H); const entrada = ctl.inputLoader.loadInput(e.lienzo);
+        try {
+          if (!mv) { const r = await ctl._detectAndMatch(entrada, todas); if (r.targetIndex !== -1) { mv = r.modelViewTransform; i = r.targetIndex; } }
+          if (mv && vale()) mv = await ctl._trackAndUpdate(entrada, mv, i);
+        } finally { entrada.dispose(); }
+        if (!vale()) return;
+        if (mv) {
+          const mundo = ctl.getWorldMatrix(mv, i), [w, h] = e.dims[i]; const q = [[0, h], [w, h], [w, 0], [0, 0]].map(([a, b]) => proyectar(mundo, e.proy, a, b, e.W, e.H));
+          vistos++; fallas = 0;
+          if (sujetar(i, q)) return;
+          if (vistos > 2) { e.modo = 'mindar'; colocar(i, q, 3); } // si no se pudo afinar, al menos se ve como antes
+        } else { vistos = 0; if (e.activa >= 0 && ++fallas > 4) { perder(); fallas = 0; } if (e.activa < 0) e.modo = 'buscar'; }
+      } catch (er) { if (!vale()) return; console.warn('buscar', er); mv = null; }
+      await new Promise(requestAnimationFrame);
+    }
+  }
+  const BIEN = .35; // parte de la foto visible que debe coincidir para seguirla
+  // Confirma lo que encontró MindAR en el mismo cuadro, y si coincide empieza a seguirla.
+  function sujetar(i, q) {
+    const f = e.fino; f.x.drawImage(e.lienzo, 0, 0, f.c.width, f.c.height);
+    f.cd = window.Firme.cuadro(f.x.getImageData(0, 0, f.c.width, f.c.height).data, f.c.width, f.c.height, f.cd);
+    const r = window.Firme.alinear(plantilla(i), f.cd, aLienzo(q, f.k), 6); if (!r || r.bien < .5 || r.parecido < .4) return false;
+    if (e.activa !== i) perder();
+    e.q = r.q; e.vel = null; e.malos = 0; e.bueno = r.bien; e.firme = i; e.modo = 'firme'; seguir(e.ctl, true); return true;
+  }
+  // 2) La alineación fina sigue la foto en cada cuadro de la cámara, y el video se mueve en ese mismo instante.
+  function seguir(ctl, ya) {
+    const yo = e, { cam } = e; let antes = -1;
+    const cita = () => cam.requestVideoFrameCallback ? cam.requestVideoFrameCallback(paso) : requestAnimationFrame(paso);
+    const paso = () => {
+      if (e !== yo || e.ctl !== ctl || e.firme < 0) return;
+      if (!cam.requestVideoFrameCallback) { if (cam.currentTime === antes) return cita(); antes = cam.currentTime; }
+      const t0 = performance.now(); const f = e.fino, F = window.Firme, w = f.c.width, h = f.c.height;
+      f.x.drawImage(cam, 0, 0, w, h); f.cd = F.cuadro(f.x.getImageData(0, 0, w, h).data, w, h, f.cd);
+      const foto = plantilla(e.firme); const q0 = e.vel ? e.q.map((p, k) => [p[0] + e.vel[k][0] * .7, p[1] + e.vel[k][1] * .7]) : e.q;
+      let r = F.alinear(foto, f.cd, q0, 0); // casi siempre basta con lo rápido
+      if (!r || r.bien < Math.min(.8, e.bueno - .12)) { for (const [q, lejos] of [[q0, 6], [e.q, 8]]) { const o = F.alinear(foto, f.cd, q, lejos); if (o && (!r || o.bien > r.bien)) r = o; if (r && r.bien > .6) break; } }
+      if (r && r.bien >= BIEN) {
+        e.vel = e.malos ? null : r.q.map((p, k) => [p[0] - e.q[k][0], p[1] - e.q[k][1]]); e.q = r.q; e.malos = 0; e.bueno += (r.bien - e.bueno) * .2;
+        colocar(e.firme, aLienzo(r.q, 1 / f.k), .8);
+      } else if (++e.malos > 4) { e.firme = -1; perder(); buscar(ctl); return; }
+      const ms = performance.now() - t0; e.medidas.ms = ms; e.lentos.push(ms);
+      if (e.lentos.length >= 25) { const m = e.lentos.sort((a, b) => a - b)[12]; if (m > 15 && f.k > .55) medirLienzo(f.k * .75); else e.lentos = []; }
+      cita();
+    };
+    if (ya) paso(); else cita();
   }
   // Cómo se ve la cámara en pantalla (llena todo y recorta lo que sobra).
   function recalcular() {
     if (!e || !e.W) return;
     const r = $('escVista').getBoundingClientRect(); const s = Math.max(r.width / e.W, r.height / e.H);
-    e.vista = { s, x: (r.width - e.W * s) / 2, y: (r.height - e.H * s) / 2 };
+    e.vista = { s, x: (r.width - e.W * s) / 2, y: (r.height - e.H * s) / 2 }; pintar();
   }
 
-  function ver(i, mundo) {
-    const [w, h] = e.dims[i];
-    e.objetivo = [[0, h], [w, h], [w, 0], [0, 0]].map(([x, y]) => proyectar(mundo, e.proy, x, y, e.W, e.H));
+  // Pone el video en las cuatro esquinas de la foto (en pixeles del cuadro analizado).
+  function colocar(i, q, quieto) {
     if (e.activa !== i) empezar(i);
+    e.objetivo = q; e.actual = window.Firme.suavizar(e.actual, q, e.W, e.H, quieto); pintar();
   }
 
   // Mientras el video baja, la foto "despierta": luz, destellos y una barra con lo que lleva.
@@ -166,23 +224,15 @@
   }
 
   function pintar() {
-    if (!e) return;
-    if (e.objetivo && e.activa >= 0 && e.vista) {
-      // Se acerca al punto nuevo en vez de brincar; si se movió mucho, llega de una vez.
-      const m = e.objetivo;
-      if (!e.actual) e.actual = m.map(p => [...p]);
-      else e.actual.forEach((p, i) => { const dx = m[i][0] - p[0], dy = m[i][1] - p[1]; const f = Math.min(1, .35 + Math.hypot(dx, dy) / 12); p[0] += dx * f; p[1] += dy * f; });
-      const { s, x, y } = e.vista; const t = matriz(e.plano.ancho, e.plano.alto, e.actual.map(p => [p[0] * s + x, p[1] * s + y]));
-      const pl = $('escPlano');
-      if (t && t.every(isFinite)) { pl.style.transform = `matrix3d(${t.map(n => n.toFixed(9)).join(',')})`; pl.hidden = false; }
-    }
-    e.pinta = requestAnimationFrame(pintar);
+    if (!e.actual || !e.vista || !e.plano) return;
+    const { s, x, y } = e.vista; const t = matriz(e.plano.ancho, e.plano.alto, e.actual.map(p => [p[0] * s + x, p[1] * s + y])); const pl = $('escPlano');
+    if (t && t.every(isFinite)) { pl.style.transform = `matrix3d(${t.map(n => +n.toPrecision(10)).join(',')})`; pl.hidden = false; }
   }
 
   function cerrar() {
     pase++;
     if (e) {
-      cancelAnimationFrame(e.pinta); if (e.ctl) e.ctl.dispose();
+      if (e.ctl) e.ctl.dispose();
       soltar(e.flujo); e.cam.srcObject = null; e.cam.onresize = null; window.removeEventListener('resize', recalcular);
       e.vid.pause(); e.vid.onended = e.vid.ontimeupdate = null; e.vid.removeAttribute('src'); e.vid.load();
       Object.values(e.urls).forEach(u => URL.revokeObjectURL(u));
