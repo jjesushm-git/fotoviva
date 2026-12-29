@@ -44,20 +44,26 @@
     v.addEventListener('seeked', () => { clearTimeout(t); ok(); }, { once: true }); v.currentTime = s;
   });
 
+  // Medidas del video como se ve, ya con sus cuartos de vuelta (pub.girado: 0, 90, 180 o 270).
+  const medidas = (pub) => pub.girado % 180 ? { w: pub.video.h, h: pub.video.w } : { w: pub.video.w, h: pub.video.h };
+
   // Pone la caja del video en su lugar dentro del plano de la foto.
   function acomodar(caja, video, pub) {
-    const alto = ANCHO * pub.foto.h / pub.foto.w; const e = caja.style;
+    const alto = ANCHO * pub.foto.h / pub.foto.w; const e = caja.style, v = video.style; const g = pub.girado || 0; let cw, ch;
     if (pub.ajuste === 'llenar') {
-      e.left = e.top = '0px'; e.width = ANCHO + 'px'; e.height = alto + 'px'; e.transform = 'none';
-      video.style.objectFit = 'cover'; video.style.objectPosition = `${pub.encuadre.x * 100}% ${pub.encuadre.y * 100}%`;
+      cw = ANCHO; ch = alto; e.left = e.top = '0px'; e.transform = 'none';
+      const { x, y } = pub.encuadre; const [px, py] = { 0: [x, y], 90: [y, 1 - x], 180: [1 - x, 1 - y], 270: [1 - y, x] }[g];
+      v.objectFit = 'cover'; v.objectPosition = `${px * 100}% ${py * 100}%`;
     } else {
-      const w = pub.pos.w * ANCHO, h = w * pub.video.h / pub.video.w;
-      e.width = w + 'px'; e.height = h + 'px';
-      e.left = pub.pos.x * ANCHO - w / 2 + 'px'; e.top = pub.pos.y * alto - h / 2 + 'px';
+      const m = medidas(pub); cw = pub.pos.w * ANCHO; ch = cw * m.h / m.w;
+      e.left = pub.pos.x * ANCHO - cw / 2 + 'px'; e.top = pub.pos.y * alto - ch / 2 + 'px';
       e.transform = `rotate(${pub.pos.rot || 0}deg)`;
-      video.style.objectFit = 'fill'; video.style.objectPosition = '50% 50%';
+      v.objectFit = 'fill'; v.objectPosition = '50% 50%';
     }
+    e.width = cw + 'px'; e.height = ch + 'px';
+    const [vw, vh] = g % 180 ? [ch, cw] : [cw, ch]; // el video gira dentro de su caja
+    v.width = vw + 'px'; v.height = vh + 'px'; v.left = (cw - vw) / 2 + 'px'; v.top = (ch - vh) / 2 + 'px'; v.transform = `rotate(${g}deg)`;
     return { ancho: ANCHO, alto };
   }
-  window.Medios = { ANCHO, imagen, aBlob, prepararFoto, miniatura, abrirVideo, irA, acomodar };
+  window.Medios = { ANCHO, imagen, aBlob, prepararFoto, miniatura, abrirVideo, irA, medidas, acomodar };
 })();

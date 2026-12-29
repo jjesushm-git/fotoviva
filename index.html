@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b18c9'/%3E%3Crect x='14' y='12' width='36' height='40' rx='3' fill='%23fff'/%3E%3Cpath d='M26 22l16 9-16 9z' fill='%23ff5a36'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=0.1">
+<link rel="stylesheet" href="css/estilos.css?v=0.2">
 </head>
 <body>
 
@@ -47,6 +47,7 @@
     <input id="edNombre" maxlength="40" aria-label="Nombre" autocomplete="off"><button class="btn sol" id="edPublicar">Publicar</button></header>
   <div class="escena" id="escena">
     <div class="plano" id="edPlano" hidden><img id="edFoto" alt="Tu foto"><div class="caja" id="edCaja" hidden><video id="edVideo" muted loop playsinline></video><i class="asa" id="edAsa"></i></div></div>
+    <button class="btn chico girar" id="edGirar" hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.500-5.800"/><path d="M20.500 3v4.500H16"/></svg>Girar video</button>
     <button class="btn chico jugar" id="edJugar" hidden>Pausar</button>
     <div class="vacio" id="edVacio">
       <label class="subir" id="lbFoto"><input type="file" id="arFoto" accept="image/*"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg><b>1. Elige la foto</b></label>
@@ -65,7 +66,7 @@
       <h2>Video sobre la foto</h2>
       <div class="opciones" id="ajustes"><button data-a="libre">A mi gusto</button><button data-a="llenar">Llenar la foto</button></div>
       <div id="pLibre"><label class="desliza"><span>Tamaño</span><input type="range" id="tam" min="10" max="200" step="1"><output id="tamO"></output></label>
-      <label class="desliza"><span>Giro</span><input type="range" id="giro" min="-180" max="180" step="1"><output id="giroO"></output></label>
+      <label class="desliza"><span>Inclinar</span><input type="range" id="giro" min="-180" max="180" step="1"><output id="giroO"></output></label>
       <button class="btn chico" id="centrar">Centrar</button></div>
     </section>
     <p class="nota" id="pista"></p>
@@ -101,12 +102,12 @@
 
 <dialog id="dlg"><h2 id="dlgT"></h2><p id="dlgP"></p><progress id="dlgB" max="100" hidden></progress><div id="dlgA"></div></dialog>
 
-<script src="js/config.js?v=0.1"></script>
-<script src="js/medios.js?v=0.1"></script>
-<script src="js/almacen.js?v=0.1"></script>
-<script src="js/marca.js?v=0.1"></script>
-<script src="js/escaner.js?v=0.1"></script>
-<script src="js/editor.js?v=0.1"></script>
-<script src="js/app.js?v=0.1"></script>
+<script src="js/config.js?v=0.2"></script>
+<script src="js/medios.js?v=0.2"></script>
+<script src="js/almacen.js?v=0.2"></script>
+<script src="js/marca.js?v=0.2"></script>
+<script src="js/escaner.js?v=0.2"></script>
+<script src="js/editor.js?v=0.2"></script>
+<script src="js/app.js?v=0.2"></script>
 </body>
 </html>

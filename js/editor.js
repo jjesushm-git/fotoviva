@@ -15,7 +15,7 @@
   function nueva(magica) {
     limpiar();
     s = { pub: { id: nuevoId(), nombre: magica ? 'Mi foto mágica' : 'Mi foto', creado: new Date().toISOString(), publicada: false, magica, foto: null, video: null,
-      ajuste: magica ? 'llenar' : 'libre', pos: { x: .5, y: .5, w: .8, rot: 0 }, encuadre: { x: .5, y: .5 }, loop: true, sonido: true, inicio: 0, formato: 'video' }, sucio: false };
+      ajuste: magica ? 'llenar' : 'libre', pos: { x: .5, y: .5, w: .8, rot: 0 }, encuadre: { x: .5, y: .5 }, girado: 0, loop: true, sonido: true, inicio: 0, formato: 'video' }, sucio: false };
     mostrar();
   }
   async function abrir(id) {
@@ -40,7 +40,7 @@
     let d; try { d = await M.abrirVideo(v, url); } catch (e) { URL.revokeObjectURL(url); if (s === yo && s.urlVideo) v.src = s.urlVideo; throw e; }
     if (s !== yo) return URL.revokeObjectURL(url);
     if (s.urlVideo) URL.revokeObjectURL(s.urlVideo);
-    s.urlVideo = url; s.pub.video = d;
+    s.urlVideo = url; s.pub.video = d; if (nuevo) s.pub.girado = 0;
     if (nuevo && s.pub.magica) { s.pub.inicio = 0; s.pub.encuadre = { x: .5, y: .5 }; }
     if (nuevo && !s.pub.magica) { // que quepa completo dentro de la foto
       const f = s.pub.foto || { w: 1, h: 1 }; s.pub.pos = { x: .5, y: .5, rot: 0, w: Math.min(.8, .8 * (f.h / f.w) * (d.w / d.h)) };
@@ -51,14 +51,14 @@
   }
   // En la foto mágica la foto sale del video: aquí se decide su tamaño.
   function medirMagica() {
-    const { video, formato } = s.pub; const acostado = video.w > video.h;
+    const { formato } = s.pub; const video = M.medidas(s.pub); const acostado = video.w > video.h;
     const [w, h] = formato === 'sprocket' ? (acostado ? [SPROCKET[1], SPROCKET[0]] : SPROCKET) : [video.w, video.h];
     s.pub.foto = { w, h };
   }
 
   function pintar() {
     if (!s) return; const p = s.pub; const hayF = p.magica ? !!s.urlVideo : !!s.foto, hayV = !!s.urlVideo;
-    $('edPlano').hidden = !hayF; $('edFoto').hidden = p.magica; $('edCaja').hidden = !hayV; $('edJugar').hidden = !hayV;
+    $('edPlano').hidden = !hayF; $('edFoto').hidden = p.magica; $('edCaja').hidden = !hayV; $('edJugar').hidden = $('edGirar').hidden = !hayV;
     $('edVacio').hidden = hayF && hayV; $('lbFoto').hidden = p.magica || hayF; $('lbVideo').hidden = hayV || (!p.magica && !hayF);
     $('edVacio').classList.toggle('uno', !p.magica && hayF); $('lbVideoT').textContent = p.magica ? 'Elige el video' : '2. Elige el video';
     $('edPublicar').disabled = !(hayF && hayV);
@@ -73,7 +73,7 @@
     $('pista').hidden = !$('pista').textContent;
     acomodar(); $('edJugar').textContent = $('edVideo').paused ? 'Ver video' : 'Pausar';
   }
-  const sobra = () => { const { foto: f, video: v } = s.pub; return Math.abs((f.w / f.h) / (v.w / v.h) - 1) > .01; };
+  const sobra = () => { const f = s.pub.foto, v = M.medidas(s.pub); return Math.abs((f.w / f.h) / (v.w / v.h) - 1) > .01; };
 
   function acomodar() {
     if (!s || !s.pub.foto) return; const p = s.pub; const r = $('escena').getBoundingClientRect(); if (!r.width) return;
@@ -103,7 +103,7 @@
     if (!s || !dedos.has(ev.pointerId) || !gesto) return; dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     const p = s.pub, q = [...dedos.values()], a = gesto.q; const W = M.ANCHO * s.k, H = W * p.foto.h / p.foto.w;
     if (p.ajuste === 'llenar') {
-      const e = Math.max(W / p.video.w, H / p.video.h); const sx = p.video.w * e - W, sy = p.video.h * e - H;
+      const v = M.medidas(p); const e = Math.max(W / v.w, H / v.h); const sx = v.w * e - W, sy = v.h * e - H;
       if (sx > 1) p.encuadre.x = lim(gesto.enc.x - (q[0].x - a[0].x) / sx, 0, 1);
       if (sy > 1) p.encuadre.y = lim(gesto.enc.y - (q[0].y - a[0].y) / sy, 0, 1);
     } else if (gesto.asa) {
@@ -153,6 +153,13 @@
   function cuadro(t) { const v = $('edVideo'); v.pause(); s.pub.inicio = lim(t, 0, +$('cuadro').max); $('cuadro').value = s.pub.inicio; v.currentTime = s.pub.inicio; s.cambioFoto = true; cambio(); }
   $('cuadro').oninput = () => cuadro(+$('cuadro').value);
   $('cuAntes').onclick = () => cuadro(s.pub.inicio - 1 / 30); $('cuDespues').onclick = () => cuadro(s.pub.inicio + 1 / 30);
+  // Un cuarto de vuelta por toque, en su mismo lugar.
+  $('edGirar').onclick = () => {
+    const p = s.pub, m = M.medidas(p); p.pos.w = lim(p.pos.w * m.h / m.w, .1, 2);
+    p.girado = ((p.girado || 0) + 90) % 360; p.encuadre = { x: .5, y: .5 };
+    if (p.magica) { s.cambioFoto = true; medirMagica(); }
+    cambio(); pintar();
+  };
   $('edJugar').onclick = () => {
     const v = $('edVideo'); if (v.paused) { v.muted = !s.pub.sonido; v.play().catch(() => {}); return; }
     v.pause(); if (s.pub.magica) v.currentTime = s.pub.inicio; // regresa al cuadro de la foto
@@ -168,8 +175,10 @@
   async function sacarFoto() {
     const v = $('edVideo'); const p = s.pub; v.pause(); await M.irA(v, p.inicio);
     const c = document.createElement('canvas'); c.width = p.foto.w; c.height = p.foto.h;
-    const e = Math.max(c.width / p.video.w, c.height / p.video.h); const w = p.video.w * e, h = p.video.h * e;
-    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(v, (c.width - w) * p.encuadre.x, (c.height - h) * p.encuadre.y, w, h);
+    const m = M.medidas(p); const e = Math.max(c.width / m.w, c.height / m.h); const w = m.w * e, h = m.h * e;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    x.translate((c.width - w) * p.encuadre.x + w / 2, (c.height - h) * p.encuadre.y + h / 2); x.rotate((p.girado || 0) * Math.PI / 180);
+    x.drawImage(v, -p.video.w * e / 2, -p.video.h * e / 2, p.video.w * e, p.video.h * e);
     return M.aBlob(c, 'image/jpeg', .95);
   }
   const TEXTO = { alta: 'La cámara la reconoce muy bien.', media: 'La cámara la reconoce. Ayuda tener buena luz y acercarse.', baja: 'Tiene pocos detalles, así que puede costar trabajo reconocerla. Una foto con más contraste funciona mejor.' };
