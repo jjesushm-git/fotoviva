@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b18c9'/%3E%3Crect x='14' y='12' width='36' height='40' rx='3' fill='%23fff'/%3E%3Cpath d='M26 22l16 9-16 9z' fill='%23ff5a36'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=0.3">
+<link rel="stylesheet" href="css/estilos.css?v=0.4">
 </head>
 <body>
 
@@ -114,15 +114,38 @@
     <h2>Dónde se guarda</h2><p id="ajLugar"></p><h2>Versión</h2><p id="ajVersion"></p></div>
 </main>
 
+<!-- Acortar y ajustar el video antes de usarlo -->
+<dialog id="prep" aria-labelledby="prTitulo">
+  <header><button class="ico" id="prVolver" aria-label="Cancelar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h1 id="prTitulo"></h1></header>
+  <div class="visor"><video id="prVideo" muted playsinline></video></div>
+  <div class="prcuerpo" id="prCuerpo">
+    <p class="aviso" id="prAviso" role="alert" hidden></p>
+    <section><h2>Corta el pedazo que se va a repetir</h2>
+      <div class="carril" id="prCarril"><canvas id="prTira"></canvas><i class="tapa" id="prAntes"></i><i class="tapa" id="prDespues" style="right:0"></i><i class="linea" id="prLinea"></i>
+        <button class="tope" id="prIni" role="slider" aria-label="Principio" aria-valuemin="0"></button><button class="tope" id="prFin" role="slider" aria-label="Final" aria-valuemin="0"></button></div>
+      <div class="finos"><div><span>Principio</span><button data-fino="prIni -0.05" aria-label="Principio un poco antes">−</button><output id="prIniT"></output><button data-fino="prIni 0.05" aria-label="Principio un poco después">+</button></div>
+        <div><span>Final</span><button data-fino="prFin -0.05" aria-label="Final un poco antes">−</button><output id="prFinT"></output><button data-fino="prFin 0.05" aria-label="Final un poco después">+</button></div></div>
+      <div class="fila entre"><b id="prLargo"></b><button class="btn chico" id="prUnion">Ver la unión</button></div>
+    </section>
+    <section><h2>Resolución</h2><div class="opciones" id="prRes"></div></section>
+    <p><b id="prPeso"></b> <span id="prCabe"></span></p>
+    <p class="nota" id="prOriginal"></p>
+  </div>
+  <div class="pracc" id="prAcc"><button class="btn grande sol" id="prOk"></button><button class="enlace" id="prRec">Volver a lo recomendado</button><button class="enlace" id="prSin"></button></div>
+  <div class="prcuerpo" id="prProg" hidden><h2>Ajustando tu video… <span id="prCiento"></span></h2><progress id="prBarra" max="100"></progress><p class="nota">Se hace en tu celular. No cierres esta pantalla.</p><button class="btn" id="prParar">Cancelar</button></div>
+</dialog>
+
 <dialog id="dlg"><h2 id="dlgT"></h2><p id="dlgP"></p><progress id="dlgB" max="100" hidden></progress><div id="dlgA"></div></dialog>
 
-<script src="js/config.js?v=0.3"></script>
-<script src="js/medios.js?v=0.3"></script>
-<script src="vendor/supabase.js?v=0.3"></script>
-<script src="js/almacen.js?v=0.3"></script>
-<script src="js/marca.js?v=0.3"></script>
-<script src="js/escaner.js?v=0.3"></script>
-<script src="js/editor.js?v=0.3"></script>
-<script src="js/app.js?v=0.3"></script>
+<script type="importmap">{"imports":{"mediabunny":"./vendor/video/mediabunny.min.js"}}</script>
+<script src="js/config.js?v=0.4"></script>
+<script src="js/medios.js?v=0.4"></script>
+<script src="vendor/supabase.js?v=0.4"></script>
+<script src="js/almacen.js?v=0.4"></script>
+<script src="js/marca.js?v=0.4"></script>
+<script src="js/escaner.js?v=0.4"></script>
+<script src="js/preparar.js?v=0.4"></script>
+<script src="js/editor.js?v=0.4"></script>
+<script src="js/app.js?v=0.4"></script>
 </body>
 </html>

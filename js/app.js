@@ -55,9 +55,18 @@
     }));
     if (A.porSubir) { const f = await A.porSubir(); $('porSubir').hidden = !f.length; $('porSubirT').textContent = f.length === 1 ? 'Tienes 1 foto guardada solo en este celular.' : `Tienes ${f.length} fotos guardadas solo en este celular.`; }
   }
+  const medir = async (b) => { const v = document.createElement('video'), u = URL.createObjectURL(b); v.muted = true; try { return await window.Medios.abrirVideo(v, u); } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); } };
   $('porSubirB').onclick = async () => {
     const f = await A.porSubir(); const mal = [];
-    for (const p of f) { try { await A.subirLocal(p, subiendo); } catch (e) { console.warn('subir', e); mal.push(`"${p.nombre}"` + (e.codigo === 'grande' ? ' (su video pasa de 50 MB)' : '')); } }
+    for (const p of f) { try {
+      let listo; const v = await A.videoLocal(p.id);
+      if (v && v.size > A.limite) { // no cabe: se acorta o se ajusta aquí mismo
+        cerrarAviso(); const r = await window.Preparar.abrir(v, { titulo: p.nombre, limite: A.limite, fijo: p.magica ? p.inicio || 0 : null });
+        if (!r) { mal.push(`"${p.nombre}"`); continue; }
+        listo = { video: r.archivo, cambios: { video: await medir(r.archivo), inicio: Math.max(0, (p.inicio || 0) - r.desde) } };
+      }
+      await A.subirLocal(p, subiendo, listo);
+    } catch (e) { console.warn('subir', e); mal.push(`"${p.nombre}"` + (e.codigo === 'grande' ? ' (su video pasa de 50 MB)' : '')); } }
     await pintarLista().catch(() => {});
     preguntar(mal.length ? 'Faltaron algunas' : 'Ya están en la nube', mal.length ? `No se pudieron subir ${mal.join(', ')}. Siguen guardadas en este celular.` : 'Ahora también se pueden escanear desde otros celulares.', [['Entendido', true, 'sol']]);
   };

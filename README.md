@@ -6,3 +6,7 @@ App web: subes una foto y un video, acomodas el video encima y lo publicas. El e
 - El reconocimiento de la foto corre en el celular; la imagen de la cámara no se envía.
 - La versión se cambia en `js/config.js` y en los `?v=` de `index.html`.
 - El reconocimiento de imágenes usa MindAR 1.2.5 (licencia MIT, en `vendor/`).
+
+## Preparar el video (0.4)
+
+Al elegir un video, `js/preparar.js` deja cortar el pedazo que se repite y bajar la resolución (1080p, 720p o 480p, nunca lo agranda). Todo se convierte en el propio aparato y sale un MP4 (H.264 + AAC). Usa [Mediabunny](https://mediabunny.dev) y su codificador AAC (MPL-2.0, con partes de FFmpeg LGPL-2.1); están en `vendor/video/` con sus licencias.

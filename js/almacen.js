@@ -144,12 +144,14 @@
         if (c || (p.pesoVideo && p.pesoVideo <= DIRECTO)) return URL.createObjectURL(c || await bajar(r));
         const { data, error } = await caja().createSignedUrl(r, 6 * 3600); err(error); return data.signedUrl;
       },
+      videoLocal: (id) => local.medio(id, 'video'),
       // Lo que se creó antes solo en este celular y todavía no está en la nube.
       async porSubir() { const ya = new Set((await yo.listar()).map(p => p.id)); return (await local.listar().catch(() => [])).filter(p => !p.enNube && !ya.has(p.id)); },
-      async subirLocal(p, paso) {
+      async subirLocal(p, paso, listo) { // listo: { video, cambios } si hubo que acortarlo
         const m = {}; for (const k of ['foto', 'video', 'marca']) { m[k] = await local.medio(p.id, k); if (!m[k]) throw new Error('falta ' + k); }
+        if (listo) m.video = listo.video;
         if (m.video.size > yo.limite) { const x = new Error('grande'); x.codigo = 'grande'; throw x; }
-        await yo.guardar({ ...p }, m, paso); await local.guardar({ ...p, enNube: true }, {}); // la copia del celular se queda
+        await yo.guardar({ ...p, ...(listo ? listo.cambios : {}) }, m, paso); await local.guardar({ ...p, enNube: true }, {}); // la copia del celular se queda
       }
     };
     return yo;
