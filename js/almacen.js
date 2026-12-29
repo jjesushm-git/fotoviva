@@ -1,23 +1,31 @@
-// Dónde se guardan las fotos con video. Hoy: solo en este navegador (IndexedDB "fotoviva-local").
-// Para conectar una nube basta con otro objeto que tenga estas mismas funciones.
+// Dónde se guardan las fotos con video.
+// Sin nube configurada (js/config.js): solo en este navegador. Con nube: en Supabase, con cuentas y roles.
+// Las dos opciones tienen las mismas funciones, así que el resto de la app no cambia.
 (function () {
-  let dbp = null;
-  const abrir = () => dbp || (dbp = new Promise((ok, mal) => {
-    const r = indexedDB.open('fotoviva-local', 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore('pubs', { keyPath: 'id' }); r.result.createObjectStore('medios'); };
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => { dbp = null; mal(r.error); };
-  }));
-  const tx = async (tiendas, modo, fn) => {
-    const db = await abrir();
-    return new Promise((ok, mal) => {
-      const t = db.transaction(tiendas, modo); const r = fn(t);
-      t.oncomplete = () => ok(r && r.result);
-      t.onerror = t.onabort = () => mal(t.error);
-    });
-  };
+  function base(nombre, tiendas) {
+    let dbp = null;
+    const abrir = () => dbp || (dbp = new Promise((ok, mal) => {
+      const r = indexedDB.open(nombre, 1);
+      r.onupgradeneeded = () => tiendas.forEach(([n, o]) => r.result.createObjectStore(n, o));
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => { dbp = null; mal(r.error); };
+    }));
+    return async (que, modo, fn) => {
+      const db = await abrir();
+      return new Promise((ok, mal) => {
+        const t = db.transaction(que, modo); const r = fn(t);
+        t.oncomplete = () => ok(r && r.result);
+        t.onerror = t.onabort = () => mal(t.error);
+      });
+    };
+  }
+
+  // ---------------- Solo este navegador ----------------
+  const tx = base('fotoviva-local', [['pubs', { keyPath: 'id' }], ['medios']]);
   const local = {
     modo: 'local',
+    limite: 0,
+    async sesion() { return { rol: 'admin' }; },
     async listar() {
       const l = await tx('pubs', 'readonly', t => t.objectStore('pubs').getAll());
       return (l || []).sort((a, b) => b.actualizado.localeCompare(a.actualizado));
@@ -50,5 +58,102 @@
     },
     async urlVideo(id) { return URL.createObjectURL(await local.medio(id, 'video')); }
   };
-  window.Almacen = local;
+
+  // ---------------- Nube (Supabase) ----------------
+  function nube(cfg) {
+    const sb = window.supabase.createClient(cfg.url, cfg.llave);
+    const TIPOS = { foto: 'image/jpeg', marca: 'application/octet-stream' };
+    const DIRECTO = 12e6; // videos más ligeros que esto se bajan completos y se guardan para la próxima vez
+    const caja = () => sb.storage.from('fotoviva');
+    const err = (e) => { if (e) { const x = new Error(e.message || String(e)); x.codigo = e.code || e.name; throw x; } };
+    // Copias en este aparato, para no volver a bajar lo mismo (cada archivo nuevo lleva otro nombre).
+    const cx = base('fotoviva-copias', [['a']]);
+    const copia = {
+      dame: (r) => cx('a', 'readonly', t => t.objectStore('a').get(r)).catch(() => null),
+      guarda: (r, b) => cx('a', 'readwrite', t => { t.objectStore('a').put(b, r); }).catch(() => {}),
+      limpia: (vivas) => cx('a', 'readwrite', t => { const s = t.objectStore('a'); s.getAllKeys().onsuccess = (e) => e.target.result.forEach(k => vivas.has(k) || s.delete(k)); }).catch(() => {})
+    };
+    const aPub = (f) => ({ ...f.datos, id: f.id, nombre: f.nombre, mini: f.mini, publicada: f.publicada, creado: f.creado, actualizado: f.actualizado });
+    const conocidas = new Map();
+    const traer = async (consulta) => { const { data, error } = await consulta; err(error); const l = data.map(aPub); l.forEach(p => conocidas.set(p.id, p)); return l; };
+    const ruta = (p, tipo) => p.id + '/' + p.archivos[tipo];
+    async function bajar(r) {
+      const c = await copia.dame(r); if (c) return c;
+      const { data, error } = await caja().download(r); err(error); copia.guarda(r, data); return data;
+    }
+    const yo = {
+      modo: 'nube',
+      limite: 50e6,
+      registro: !!cfg.registro, // solo para crear la primera cuenta en un proyecto nuevo
+      async sesion() {
+        const { data } = await sb.auth.getSession(); if (!data.session) return null;
+        const u = data.session.user; const r = await sb.from('perfiles').select('rol').eq('id', u.id).maybeSingle(); err(r.error);
+        return { id: u.id, email: u.email, rol: r.data && r.data.rol === 'admin' ? 'admin' : 'usuario' };
+      },
+      async entrar(email, clave) { const { error } = await sb.auth.signInWithPassword({ email, password: clave }); err(error); },
+      async registrar(email, clave) { const { data, error } = await sb.auth.signUp({ email, password: clave, options: { emailRedirectTo: location.origin + location.pathname } }); err(error); return !!data.session; },
+      async recuperar(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); err(error); },
+      async nuevaClave(clave) { const { error } = await sb.auth.updateUser({ password: clave }); err(error); },
+      alCambiar(fn) { sb.auth.onAuthStateChange((ev) => setTimeout(() => fn(ev), 0)); },
+      async salir() { await sb.auth.signOut({ scope: 'local' }); await copia.limpia(new Set()); conocidas.clear(); },
+      async cuentas(accion, datos) {
+        const { data, error } = await sb.functions.invoke('fotoviva-cuentas', { body: { accion, ...datos } });
+        if (error) { let m = ''; try { m = (await error.context.json()).error; } catch (e) { /* sin detalle */ } throw new Error(m || 'No se pudo. Revisa tu internet y vuelve a intentar.'); }
+        return data;
+      },
+      listar: () => traer(sb.from('fotoviva').select('*').order('actualizado', { ascending: false })),
+      async cargar(id) { return (await traer(sb.from('fotoviva').select('*').eq('id', id)))[0]; },
+      async medio(id, tipo) {
+        const b = await bajar(ruta(conocidas.get(id) || await yo.cargar(id), tipo));
+        return tipo === 'marca' ? new Uint8Array(await b.arrayBuffer()) : b;
+      },
+      // Primero sube los archivos nuevos con otro nombre, luego cambia la ficha y al final quita los viejos:
+      // si algo falla a la mitad, lo que ya estaba publicado sigue completo.
+      async guardar(pub, medios, paso) {
+        const antes = { ...(pub.archivos || {}) }, archivos = { ...antes }, subidos = []; const sello = Date.now().toString(36);
+        try {
+          for (const [k, v] of Object.entries(medios || {})) {
+            const b = v instanceof Blob ? v : new Blob([v], { type: TIPOS[k] });
+            if (paso) paso(k, b.size);
+            const n = k + '-' + sello; const { error } = await caja().upload(pub.id + '/' + n, b, { contentType: TIPOS[k] || b.type || 'video/mp4', cacheControl: '31536000' });
+            err(error); subidos.push(pub.id + '/' + n); archivos[k] = n;
+          }
+          const { id, nombre, mini, publicada, creado, actualizado, ...datos } = pub; datos.archivos = archivos; datos.pesoVideo = medios && medios.video ? medios.video.size : pub.pesoVideo;
+          const fila = { id, nombre, mini, publicada, creado, actualizado: new Date().toISOString(), datos };
+          const { error } = await sb.from('fotoviva').upsert(fila); err(error);
+          pub.archivos = archivos; pub.pesoVideo = datos.pesoVideo; pub.actualizado = fila.actualizado; conocidas.set(id, pub);
+        } catch (e) { if (subidos.length) await caja().remove(subidos).catch(() => {}); throw e; }
+        const viejos = Object.keys(medios || {}).filter(k => antes[k]).map(k => pub.id + '/' + antes[k]);
+        if (viejos.length) await caja().remove(viejos).catch(() => {});
+        return pub;
+      },
+      async publicar(id, si) { const { data, error } = await sb.from('fotoviva').update({ publicada: si }).eq('id', id).select('id'); err(error); if (!data.length) throw new Error('permiso'); },
+      async borrar(id) {
+        const { data, error: e1 } = await caja().list(id); err(e1);
+        const { error } = await sb.from('fotoviva').delete().eq('id', id); err(error);
+        if (data && data.length) await caja().remove(data.map(a => id + '/' + a.name)); conocidas.delete(id);
+      },
+      async publicadas() {
+        const l = await traer(sb.from('fotoviva').select('*').eq('publicada', true).order('actualizado', { ascending: false }));
+        copia.limpia(new Set(l.flatMap(p => Object.keys(p.archivos).map(k => ruta(p, k)))));
+        const r = await Promise.all(l.map(async pub => { try { return { pub, marca: await yo.medio(pub.id, 'marca') }; } catch (e) { console.warn('marca', e); return null; } }));
+        return r.filter(Boolean);
+      },
+      async urlVideo(id) {
+        const p = conocidas.get(id), r = ruta(p, 'video'); const c = await copia.dame(r);
+        if (c || (p.pesoVideo && p.pesoVideo <= DIRECTO)) return URL.createObjectURL(c || await bajar(r));
+        const { data, error } = await caja().createSignedUrl(r, 6 * 3600); err(error); return data.signedUrl;
+      },
+      // Lo que se creó antes solo en este celular y todavía no está en la nube.
+      async porSubir() { const ya = new Set((await yo.listar()).map(p => p.id)); return (await local.listar().catch(() => [])).filter(p => !p.enNube && !ya.has(p.id)); },
+      async subirLocal(p, paso) {
+        const m = {}; for (const k of ['foto', 'video', 'marca']) { m[k] = await local.medio(p.id, k); if (!m[k]) throw new Error('falta ' + k); }
+        if (m.video.size > yo.limite) { const x = new Error('grande'); x.codigo = 'grande'; throw x; }
+        await yo.guardar({ ...p }, m, paso); await local.guardar({ ...p, enNube: true }, {}); // la copia del celular se queda
+      }
+    };
+    return yo;
+  }
+  const cfg = window.CONFIG_NUBE || {};
+  window.Almacen = cfg.url && cfg.llave && window.supabase ? nube(cfg) : local;
 })();

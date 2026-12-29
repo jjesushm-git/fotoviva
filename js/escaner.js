@@ -113,7 +113,8 @@
     $('escCaja').classList.remove('lista');
     if (e.cargada !== i) {
       vid.pause();
-      const url = e.urls[i] || (e.urls[i] = await window.Almacen.urlVideo(pub.id));
+      if (window.Almacen.modo === 'nube' && !e.urls[i]) decir('Cargando el video…');
+      let url; try { url = e.urls[i] || (e.urls[i] = await window.Almacen.urlVideo(pub.id)); } catch (er) { console.warn('video', er); if (e === yo && e.activa === i) decir('No pude cargar el video. Revisa tu internet.'); return; }
       if (e !== yo || e.activa !== i) return;
       e.cargada = i;
       const listo = new Promise(ok => { vid.addEventListener('loadeddata', ok, { once: true }); setTimeout(ok, 8000); });
@@ -134,7 +135,7 @@
     e.vid.play().catch((er) => {
       if (er.name !== 'NotAllowedError' || e !== yo) return;
       e.vid.muted = true; e.vid.play().catch(() => {}); // sin permiso de sonido, al menos que se vea
-    }).then(() => { if (e === yo && e.activa === i) $('escCaja').classList.add('lista'); });
+    }).then(() => { if (e === yo && e.activa === i) { $('escCaja').classList.add('lista'); decir(e.lista[i].pub.nombre); } });
   }
   function perder() {
     if (!e || e.activa < 0) return;
@@ -174,7 +175,7 @@
   async function portada() {
     const l = await window.Almacen.listar(); const n = l.filter(p => p.publicada).length;
     $('escHay').hidden = !n; $('escNoHay').hidden = !!n;
-    $('escCuantas').textContent = n === 1 ? 'Tienes 1 foto publicada.' : `Tienes ${n} fotos publicadas.`;
+    $('escCuantas').textContent = n === 1 ? 'Hay 1 foto lista para escanear.' : `Hay ${n} fotos listas para escanear.`;
   }
 
   $('escAbrir').onclick = abrir;

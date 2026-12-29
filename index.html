@@ -13,6 +13,16 @@
 </head>
 <body>
 
+<!-- Entrar (solo con nube) -->
+<main id="v-entrar" class="vista entrar" hidden>
+  <h1>Foto Viva</h1>
+  <form id="enForma"><label class="campo"><span>Correo</span><input id="enCorreo" type="email" autocomplete="username" required></label>
+    <label class="campo"><span>Contraseña</span><input id="enClave" type="password" autocomplete="current-password" minlength="6" required></label>
+    <p class="aviso" id="enAviso" role="alert" hidden></p>
+    <button class="btn grande sol" id="enBoton">Entrar</button><button class="btn claro" type="button" id="enCrear" hidden>Crear mi cuenta</button>
+    <button class="enlace" type="button" id="enOlvide">Olvidé mi contraseña</button></form>
+</main>
+
 <!-- Inicio -->
 <main id="v-inicio" class="vista inicio" hidden>
   <header><h1>Foto Viva</h1><a class="ico" href="#ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></a></header>
@@ -25,7 +35,7 @@
   </svg>
   <p class="lema">Apunta tu cámara a una foto y mira cómo cobra vida.</p>
   <nav><a class="btn grande sol" href="#escanear"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/></svg>Escanear</a>
-  <a class="btn grande claro" href="#crear"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Crear</a></nav>
+  <a class="btn grande claro solo-admin" href="#crear"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Crear</a></nav>
 </main>
 
 <!-- Mis fotos -->
@@ -36,6 +46,7 @@
       <button class="nueva" id="nuevaNormal"><b>Foto con video</b><span>Subes una foto y acomodas un video encima.</span></button>
       <button class="nueva magica" id="nuevaMagica"><b>Foto mágica</b><span>Subes un video, eliges un cuadro y ese es la foto que imprimes.</span></button>
     </div>
+    <div class="subir-nube" id="porSubir" hidden><b id="porSubirT"></b><button class="btn sol" id="porSubirB">Subirlas a la nube</button></div>
     <div id="lista"></div>
     <p class="nota" id="notaLugar">Por ahora tus fotos y videos se guardan solo en este navegador, y el escáner las encuentra aquí mismo.</p>
   </div>
@@ -83,7 +94,7 @@
   <section id="escPortada">
     <header><a class="ico" href="#inicio" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Escanear</h1></header>
     <div class="centro" id="escHay"><p class="lema" id="escCuantas"></p><button class="btn grande sol" id="escAbrir">Abrir la cámara</button><p>Tu celular te va a pedir permiso para usar la cámara. La imagen se analiza en tu celular y no se guarda.</p><p class="error" id="escError" role="alert" hidden></p></div>
-    <div class="centro" id="escNoHay" hidden><p class="lema">Todavía no hay fotos publicadas en este aparato.</p><a class="btn grande sol" href="#crear">Crear la primera</a></div>
+    <div class="centro" id="escNoHay" hidden><p class="lema">Todavía no hay fotos publicadas.</p><a class="btn grande sol solo-admin" href="#crear">Crear la primera</a></div>
   </section>
   <section id="escVista" hidden>
     <video id="escCamara" muted playsinline></video>
@@ -97,13 +108,17 @@
 <!-- Ajustes -->
 <main id="v-ajustes" class="vista papel" hidden>
   <header><a class="ico" href="#inicio" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Ajustes</h1></header>
-  <div class="ancho"><h2>Dónde se guarda</h2><p id="ajLugar"></p><h2>Versión</h2><p id="ajVersion"></p></div>
+  <div class="ancho">
+    <section id="ajCuenta" hidden><h2>Tu cuenta</h2><p id="ajCorreo"></p><button class="btn" id="ajSalir">Salir</button></section>
+    <section id="ajUsuarios" hidden><h2>Usuarios</h2><p class="aviso" id="usuariosE" hidden></p><div id="usuarios"></div><button class="btn sol" id="usuarioNuevo">Agregar usuario</button></section>
+    <h2>Dónde se guarda</h2><p id="ajLugar"></p><h2>Versión</h2><p id="ajVersion"></p></div>
 </main>
 
 <dialog id="dlg"><h2 id="dlgT"></h2><p id="dlgP"></p><progress id="dlgB" max="100" hidden></progress><div id="dlgA"></div></dialog>
 
 <script src="js/config.js?v=0.2"></script>
 <script src="js/medios.js?v=0.2"></script>
+<script src="vendor/supabase.js?v=0.2"></script>
 <script src="js/almacen.js?v=0.2"></script>
 <script src="js/marca.js?v=0.2"></script>
 <script src="js/escaner.js?v=0.2"></script>

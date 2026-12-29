@@ -133,7 +133,8 @@
     catch (e) { avisar('No pude abrir esa foto. Prueba con otra en JPG o PNG.'); }
   };
   $('arVideo').onchange = async (ev) => {
-    const a = ev.target.files[0]; ev.target.value = ''; if (!a || !s) return; const yo = s; const antes = s.video; avisar('');
+    const a = ev.target.files[0]; ev.target.value = ''; if (!a || !s) return; const yo = s; const antes = s.video; avisar(''); const tope = window.Almacen.limite;
+    if (tope && a.size > tope) return avisar(`Ese video pesa ${Math.ceil(a.size / 1e6)} MB y el máximo es ${tope / 1e6} MB. Recórtalo o bájale la calidad y vuelve a elegirlo.`);
     s.video = a;
     try { await ponerVideo(true); if (s !== yo) return; s.cambioVideo = true; if (s.pub.magica) { s.cambioFoto = true; nombrar(a); } cambio(); }
     catch (e) { if (s === yo) { s.video = antes; avisar('Este navegador no puede abrir ese video. Prueba con uno en MP4.'); pintar(); } }
@@ -200,7 +201,7 @@
       }
       if (yo.cambioVideo) m.video = yo.video;
       window.UI.avance('Guardando…', 100);
-      p.publicada = true; await window.Almacen.guardar(p, m);
+      p.publicada = true; await window.Almacen.guardar(p, m, window.UI.subiendo);
       yo.sucio = yo.cambioFoto = yo.cambioVideo = false;
     } catch (e) {
       console.warn('publicar', e);
