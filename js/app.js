@@ -126,7 +126,7 @@
     document.body.classList.toggle('admin', !!sesion && sesion.rol === 'admin');
     vistas.forEach(x => $('v-' + x).hidden = x !== v); scrollTo(0, 0);
     if (v === 'crear') pintarLista().catch(fallaGuardar);
-    if (v === 'escanear') { $('escError').hidden = true; window.Escaner.portada().catch(fallaGuardar); window.Marca.cargar().catch(() => {}); }
+    if (v === 'escanear') { $('escError').hidden = true; window.Marca.cargar().catch(() => {}); }
     if (v === 'ajustes') { $('ajCuenta').hidden = A.modo !== 'nube'; if (A.modo === 'nube') $('ajCorreo').textContent = `${sesion.email} · ${sesion.rol === 'admin' ? 'Admin' : 'Usuario'}`; pintarUsuarios(); }
   }
   function fallaGuardar(e) {

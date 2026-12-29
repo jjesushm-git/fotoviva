@@ -48,10 +48,11 @@
       flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
       if (mio !== pase) return soltar(flujo);
       const cam = $('escCamara'); cam.srcObject = flujo; await cam.play();
-      decir('Preparando tus fotos…');
-      const { Controller } = await lib;
+      decir('Preparando el escáner…');
+      // Sin fotos publicadas la cámara abre igual; simplemente no encuentra nada.
       const lista = await window.Almacen.publicadas();
-      const marcas = await window.Marca.juntar(lista.map(l => l.marca));
+      const { Controller } = lista.length ? await lib : {};
+      const marcas = lista.length ? await window.Marca.juntar(lista.map(l => l.marca)) : null;
       if (mio !== pase) return soltar(flujo);
       e = { flujo, cam, vid, lista, marcas, Controller, ctl: null, activa: -1, cargada: -1, objetivo: null, perdidaEn: 0, urls: {}, mudo: false, medidas: { cuadros: 0, desde: performance.now() } };
       $('escPlano').hidden = true; prepararControl();
@@ -59,7 +60,7 @@
       window.addEventListener('resize', recalcular);
       if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { if (e && mio === pase) e.vela = w; else w.release(); }).catch(() => {});
       e.pinta = requestAnimationFrame(pintar);
-      decir('Apunta a una de tus fotos');
+      decir('Apunta a una foto');
     } catch (err) {
       if (flujo) soltar(flujo);
       if (mio !== pase) return;
@@ -71,6 +72,7 @@
 
   // Crea (o rehace, si el celular se giró) el buscador para el tamaño actual de la cámara.
   function prepararControl() {
+    if (!e.lista.length) return;
     const { cam } = e; const vw = cam.videoWidth, vh = cam.videoHeight; if (!vw) return;
     const k = Math.min(1, CORTO / Math.min(vw, vh)); const W = Math.round(vw * k), H = Math.round(vh * k);
     if (e.ctl && e.W === W && e.H === H) return;
@@ -141,7 +143,7 @@
     if (!e || e.activa < 0) return;
     e.activa = -1; e.objetivo = null; e.actual = null; e.perdidaEn = performance.now();
     e.vid.pause(); $('escPlano').hidden = true; $('escCaja').classList.remove('lista');
-    $('escMarco').classList.remove('visto'); decir('Apunta a una de tus fotos');
+    $('escMarco').classList.remove('visto'); decir('Apunta a una foto');
   }
 
   function pintar() {
@@ -172,14 +174,8 @@
     $('escVista').hidden = true; $('escPortada').hidden = false;
   }
 
-  async function portada() {
-    const l = await window.Almacen.listar(); const n = l.filter(p => p.publicada).length;
-    $('escHay').hidden = !n; $('escNoHay').hidden = !!n;
-    $('escCuantas').textContent = n === 1 ? 'Hay 1 foto lista para escanear.' : `Hay ${n} fotos listas para escanear.`;
-  }
-
   $('escAbrir').onclick = abrir;
-  $('escCerrar').onclick = () => { cerrar(); portada(); };
+  $('escCerrar').onclick = () => cerrar();
   $('escSonido').onclick = () => {
     if (!e) return; e.mudo = !e.mudo; const b = $('escSonido'); b.setAttribute('aria-pressed', e.mudo); b.setAttribute('aria-label', e.mudo ? 'Activar sonido' : 'Quitar sonido');
     if (e.activa >= 0) e.vid.muted = !e.lista[e.activa].pub.sonido || e.mudo;
@@ -190,5 +186,5 @@
     if (document.hidden) { if (e) { volver = true; cerrar(); } }
     else if (volver) { volver = false; if (location.hash === '#escanear') abrir(); }
   });
-  window.Escaner = { portada, cerrar, estado: () => e, matriz };
+  window.Escaner = { cerrar, estado: () => e, matriz };
 })();

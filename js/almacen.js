@@ -137,7 +137,8 @@
         const l = await traer(sb.from('fotoviva').select('*').eq('publicada', true).order('actualizado', { ascending: false }));
         copia.limpia(new Set(l.flatMap(p => Object.keys(p.archivos).map(k => ruta(p, k)))));
         const r = await Promise.all(l.map(async pub => { try { return { pub, marca: await yo.medio(pub.id, 'marca') }; } catch (e) { console.warn('marca', e); return null; } }));
-        return r.filter(Boolean);
+        const bien = r.filter(Boolean); if (l.length && !bien.length) throw new Error('marcas'); // hay fotos, pero no bajaron
+        return bien;
       },
       async urlVideo(id) {
         const p = conocidas.get(id), r = ruta(p, 'video'); const c = await copia.dame(r);
