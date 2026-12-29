@@ -14,7 +14,7 @@
   }
   function nueva(magica) {
     limpiar();
-    s = { pub: { id: nuevoId(), nombre: magica ? 'Mi foto mágica' : 'Mi foto', creado: new Date().toISOString(), publicada: false, magica, foto: null, video: null,
+    s = { pub: { id: nuevoId(), nombre: magica ? 'Mi fotiki mágica' : 'Mi fotiki', creado: new Date().toISOString(), publicada: false, magica, foto: null, video: null,
       ajuste: magica ? 'llenar' : 'libre', pos: { x: .5, y: .5, w: .8, rot: 0 }, encuadre: { x: .5, y: .5 }, girado: 0, loop: true, sonido: true, inicio: 0, formato: 'video' }, sucio: false };
     mostrar();
   }
@@ -22,7 +22,7 @@
     limpiar(); const pub = await window.Almacen.cargar(id); if (!pub) return;
     s = { pub, sucio: false, foto: await window.Almacen.medio(id, 'foto'), video: await window.Almacen.medio(id, 'video') };
     mostrar(); ponerFoto();
-    try { await ponerVideo(false); } catch (e) { avisar('No pude abrir el video de esta foto. Elige otro con Cambiar video.'); }
+    try { await ponerVideo(false); } catch (e) { avisar('No pude abrir el video de esta fotiki. Elige otro con Cambiar video.'); }
   }
   function mostrar() {
     avisar(''); $('edNombre').value = s.pub.nombre; $('arFoto').value = $('arVideo').value = '';
@@ -141,7 +141,7 @@
     } catch (e) { if (s === yo) { s.video = antes; avisar('Este navegador no puede abrir ese video. Prueba con uno en MP4.'); pintar(); } }
   };
   function nombrar(a) {
-    if (!/^Mi foto( mágica)?$/.test($('edNombre').value)) return;
+    if (!/^Mi fot(o|iki)( mágica)?$/.test($('edNombre').value)) return;
     const n = a.name.replace(/\.[^.]+$/, ''); if (/^[\p{L} ]{3,40}$/u.test(n)) { s.pub.nombre = n; $('edNombre').value = n; }
   }
   $('edNombre').oninput = () => { s.pub.nombre = $('edNombre').value; cambio(); };
@@ -186,7 +186,7 @@
   const TEXTO = { alta: 'La cámara la reconoce muy bien.', media: 'La cámara la reconoce. Ayuda tener buena luz y acercarse.', baja: 'Tiene pocos detalles, así que puede costar trabajo reconocerla. Una foto con más contraste funciona mejor.' };
 
   $('edPublicar').onclick = async () => {
-    const yo = s, p = s.pub; p.nombre = p.nombre.trim() || (p.magica ? 'Mi foto mágica' : 'Mi foto');
+    const yo = s, p = s.pub; p.nombre = p.nombre.trim() || (p.magica ? 'Mi fotiki mágica' : 'Mi fotiki');
     const estaba = !$('edVideo').paused; $('edVideo').pause();
     window.UI.avance('Estudiando tu foto…', 0);
     try {
@@ -207,17 +207,17 @@
     } catch (e) {
       console.warn('publicar', e);
       const lleno = e && e.name === 'QuotaExceededError';
-      await window.UI.preguntar('No se pudo publicar', lleno ? 'No hay espacio en este aparato. Prueba con un video más corto o borra alguna foto.' : 'Tu acomodo sigue aquí. Revisa tu internet y toca Publicar otra vez.', [['Entendido', true, 'sol']]);
+      await window.UI.preguntar('No se pudo publicar', lleno ? 'No hay espacio en este aparato. Prueba con un video más corto o borra alguna fotiki.' : 'Tu acomodo sigue aquí. Revisa tu internet y toca Publicar otra vez.', [['Entendido', true, 'sol']]);
       if (estaba) $('edVideo').play().catch(() => {}); return;
     }
-    const acc = [['Probar en el escáner', 'esc', 'sol'], ['Ver mis fotos', 'lista']];
+    const acc = [['Probar en el escáner', 'esc', 'sol'], ['Ver mis fotikis', 'lista']];
     if (p.magica) acc.splice(1, 0, ['Descargar la foto para imprimir', 'bajar']);
     let r; do { r = await window.UI.preguntar('Ya está publicada', TEXTO[p.calidad], acc); if (r === 'bajar') await descargarFoto(p, yo.foto); } while (r === 'bajar');
     if (r === 'esc') location.hash = '#escanear'; else if (r === 'lista') location.hash = '#crear';
   };
 
   async function descargarFoto(p, blob) {
-    const nombre = p.nombre.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'foto';
+    const nombre = p.nombre.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'fotiki';
     const archivo = new File([blob], nombre + '.jpg', { type: 'image/jpeg' });
     const puede = navigator.canShare && navigator.canShare({ files: [archivo] });
     const r = puede ? await window.UI.preguntar('Foto para imprimir', p.formato === 'sprocket' ? 'Sale en la medida exacta del papel Sprocket de 5 × 7.6 cm.' : 'Imprímela completa, sin recortarla.', [['Guardar en el celular', 'bajar', 'sol'], ['Compartir a otra app', 'comp'], ['Cancelar', null]]) : 'bajar';

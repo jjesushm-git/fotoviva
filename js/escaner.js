@@ -54,13 +54,14 @@
       const { Controller } = lista.length ? await lib : {};
       const marcas = lista.length ? await window.Marca.juntar(lista.map(l => l.marca)) : null;
       if (mio !== pase) return soltar(flujo);
-      e = { flujo, cam, vid, lista, marcas, Controller, ctl: null, activa: -1, cargada: -1, objetivo: null, perdidaEn: 0, urls: {}, mudo: false, medidas: { cuadros: 0, desde: performance.now() } };
+      e = { flujo, cam, vid, lista, marcas, Controller, ctl: null, activa: -1, cargada: -1, objetivo: null, perdidaEn: 0, urls: {}, bajando: {}, avances: {}, turno: 0, mudo: false, medidas: { cuadros: 0, desde: performance.now() } };
       $('escPlano').hidden = true; prepararControl();
       cam.onresize = () => { if (e) prepararControl(); };
       window.addEventListener('resize', recalcular);
       if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { if (e && mio === pase) e.vela = w; else w.release(); }).catch(() => {});
       e.pinta = requestAnimationFrame(pintar);
       decir('Apunta a una foto');
+      const yo = e; window.Almacen.adelantar(lista.map(l => l.pub), () => e === yo).catch(() => {});
     } catch (err) {
       if (flujo) soltar(flujo);
       if (mio !== pase) return;
@@ -104,8 +105,15 @@
     if (e.activa !== i) empezar(i);
   }
 
+  // Mientras el video baja, la foto "despierta": luz, destellos y una barra con lo que lleva.
+  function despertar(si, x) {
+    const c = $('escCarga'); c.classList.toggle('va', si); if (si) c.style.setProperty('--va', x || 0);
+    const t = $('escTexto'); if (si && x) t.dataset.va = ` ${Math.floor(x * 100)} %`; else delete t.dataset.va;
+  }
+
   async function empezar(i) {
-    const { pub } = e.lista[i]; const { vid } = e; const yo = e;
+    const { pub } = e.lista[i]; const { vid } = e; const yo = e; const turno = ++e.turno;
+    const vigente = () => e === yo && e.activa === i && e.turno === turno;
     e.activa = i; e.actual = null; decir(pub.nombre);
     $('escMarco').classList.add('visto');
     const med = window.Medios.acomodar($('escCaja'), vid, pub); e.plano = med;
@@ -115,13 +123,23 @@
     $('escCaja').classList.remove('lista');
     if (e.cargada !== i) {
       vid.pause();
-      if (window.Almacen.modo === 'nube' && !e.urls[i]) decir('Cargando el video…');
-      let url; try { url = e.urls[i] || (e.urls[i] = await window.Almacen.urlVideo(pub.id)); } catch (er) { console.warn('video', er); if (e === yo && e.activa === i) decir('No pude cargar el video. Revisa tu internet.'); return; }
-      if (e !== yo || e.activa !== i) return;
+      if (!e.urls[i]) {
+        decir('Despertando la foto…'); despertar(true, e.avances[i]);
+        if (!e.bajando[i]) { // si la foto se pierde de vista, sigue bajando
+          e.bajando[i] = window.Almacen.urlVideo(pub.id, x => { yo.avances[i] = x; if (e === yo && e.activa === i && !e.urls[i]) despertar(true, x); })
+            .then(u => { if (e === yo) yo.urls[i] = u; else URL.revokeObjectURL(u); }).finally(() => { delete yo.bajando[i]; });
+        }
+        try { await e.bajando[i]; } catch (er) {
+          console.warn('video', er); if (!vigente()) return;
+          despertar(false); decir('No pude cargar el video. Revisa tu internet.');
+          setTimeout(() => { if (vigente()) empezar(i); }, 5000); return;
+        }
+        if (!vigente()) return;
+      }
       e.cargada = i;
-      const listo = new Promise(ok => { vid.addEventListener('loadeddata', ok, { once: true }); setTimeout(ok, 8000); });
-      vid.src = url; await listo;
-      if (e !== yo || e.activa !== i) return;
+      const listo = new Promise(ok => { vid.addEventListener('canplaythrough', ok, { once: true }); setTimeout(ok, 8000); });
+      vid.src = e.urls[i]; await listo;
+      if (!vigente()) return;
     }
     vid.muted = !pub.sonido || e.mudo; vid.loop = pub.loop;
     e.vuelta = 0;
@@ -129,7 +147,7 @@
     vid.onended = () => { if (pub.magica && !pub.loop && inicio > .15 && e && !e.vuelta) { e.vuelta = 1; vid.currentTime = 0; vid.play().catch(() => {}); } };
     vid.ontimeupdate = () => { if (e && e.vuelta && vid.currentTime >= inicio) { vid.pause(); e.vuelta = 2; } };
     if (!seguir) await window.Medios.irA(vid, inicio);
-    if (e !== yo || e.activa !== i) return;
+    if (!vigente()) return;
     tocar();
   }
   function tocar() {
@@ -137,13 +155,14 @@
     e.vid.play().catch((er) => {
       if (er.name !== 'NotAllowedError' || e !== yo) return;
       e.vid.muted = true; e.vid.play().catch(() => {}); // sin permiso de sonido, al menos que se vea
-    }).then(() => { if (e === yo && e.activa === i) { $('escCaja').classList.add('lista'); decir(e.lista[i].pub.nombre); } });
+    }).then(() => { if (e === yo && e.activa === i) { $('escCaja').classList.add('lista'); despertar(false); decir(e.lista[i].pub.nombre); } });
   }
   function perder() {
     if (!e || e.activa < 0) return;
+    const cargando = e.bajando[e.activa]; despertar(false);
     e.activa = -1; e.objetivo = null; e.actual = null; e.perdidaEn = performance.now();
     e.vid.pause(); $('escPlano').hidden = true; $('escCaja').classList.remove('lista');
-    $('escMarco').classList.remove('visto'); decir('Apunta a una foto');
+    $('escMarco').classList.remove('visto'); decir(cargando ? 'Ya casi. Vuelve a apuntar a la foto' : 'Apunta a una foto');
   }
 
   function pintar() {
@@ -166,11 +185,11 @@
       cancelAnimationFrame(e.pinta); if (e.ctl) e.ctl.dispose();
       soltar(e.flujo); e.cam.srcObject = null; e.cam.onresize = null; window.removeEventListener('resize', recalcular);
       e.vid.pause(); e.vid.onended = e.vid.ontimeupdate = null; e.vid.removeAttribute('src'); e.vid.load();
-      Object.values(e.urls).forEach(u => u.startsWith('blob:') && URL.revokeObjectURL(u));
+      Object.values(e.urls).forEach(u => URL.revokeObjectURL(u));
       if (e.vela) e.vela.release().catch(() => {});
       e = null;
     }
-    $('escMarco').classList.remove('visto'); $('escPlano').hidden = true;
+    despertar(false); $('escCaja').classList.remove('lista'); $('escMarco').classList.remove('visto'); $('escPlano').hidden = true;
     $('escVista').hidden = true; $('escPortada').hidden = false;
   }
 

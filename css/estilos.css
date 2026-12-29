@@ -124,6 +124,20 @@ input[type=range]{width:100%;height:36px;accent-color:var(--azul);margin:0}
 #escCamara{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #escCaja{opacity:0;transition:opacity .15s}
 #escCaja.lista{opacity:1;transition:opacity .35s}
+/* La foto despierta mientras baja el video. Medidas en el plano de la foto (1000 de ancho); solo se mueven transform y opacity. */
+#escCarga{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .35s;background:#120a4d59}
+#escCarga.va{opacity:1;transition:opacity .3s .15s}
+#escCarga:not(.va) *{animation:none}
+#escCarga b{position:absolute;top:-30%;bottom:-30%;left:-60%;width:52%;background:linear-gradient(90deg,#fff0,#fff6 35%,#fffbe6e0 50%,#ffd21f73 65%,#fff0);animation:barre 1.9s cubic-bezier(.45,.05,.4,1) infinite}
+#escCarga i{position:absolute;width:86px;height:86px;margin:-43px;background:#fffbe6;clip-path:polygon(50% 0,57% 43%,100% 50%,57% 57%,50% 100%,43% 57%,0 50%,43% 43%);opacity:0;animation:destello 1.9s ease-in-out infinite}
+#escCarga i:nth-of-type(1){left:16%;top:22%;animation-delay:-1.5s}#escCarga i:nth-of-type(2){left:30%;top:68%;animation-delay:-1.3s;scale:.6}#escCarga i:nth-of-type(3){left:39%;top:38%;animation-delay:-1.15s;scale:.8}
+#escCarga i:nth-of-type(4){left:50%;top:12%;animation-delay:-.95s;scale:.55}#escCarga i:nth-of-type(5){left:56%;top:80%;animation-delay:-.85s}#escCarga i:nth-of-type(6){left:64%;top:50%;animation-delay:-.7s;scale:.65}
+#escCarga i:nth-of-type(7){left:74%;top:26%;animation-delay:-.5s;scale:1.1}#escCarga i:nth-of-type(8){left:83%;top:70%;animation-delay:-.35s;scale:.7}#escCarga i:nth-of-type(9){left:90%;top:42%;animation-delay:-.2s;scale:.5}
+#escCarga u{position:absolute;left:0;right:0;bottom:0;height:22px;background:var(--sol);transform:scaleX(var(--va,0));transform-origin:0 50%;transition:transform .3s}
+@keyframes barre{to{transform:translateX(330%)}}
+@keyframes destello{0%,100%{opacity:0;transform:scale(.2) rotate(0)}45%{opacity:1;transform:scale(1) rotate(40deg)}}
+#escTexto[data-va]::after{content:attr(data-va);font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){#escCarga b{animation:none;opacity:0}#escCarga i{animation:none;opacity:.85}}
 #escMarco{position:absolute;inset:16% 9% 22%;pointer-events:none;transition:opacity .2s}
 #escMarco.visto{opacity:0}
 #escMarco i{position:absolute;width:44px;height:44px;border:5px solid var(--sol);border-radius:14px 0 0 0;border-right:0;border-bottom:0}

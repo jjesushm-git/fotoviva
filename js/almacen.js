@@ -56,21 +56,30 @@
       for (const pub of l) { const marca = await local.medio(pub.id, 'marca'); if (marca) r.push({ pub, marca }); }
       return r;
     },
-    async urlVideo(id) { return URL.createObjectURL(await local.medio(id, 'video')); }
+    async urlVideo(id) { return URL.createObjectURL(await local.medio(id, 'video')); },
+    async adelantar() {}
   };
 
   // ---------------- Nube (Supabase) ----------------
   function nube(cfg) {
     const sb = window.supabase.createClient(cfg.url, cfg.llave);
     const TIPOS = { foto: 'image/jpeg', marca: 'application/octet-stream' };
-    const DIRECTO = 12e6; // videos más ligeros que esto se bajan completos y se guardan para la próxima vez
+    const ADELANTO = { fotos: 3, peso: 40e6 }; // lo más que se baja por adelantado, y solo con Wi-Fi
     const caja = () => sb.storage.from('fotoviva');
     const err = (e) => { if (e) { const x = new Error(e.message || String(e)); x.codigo = e.code || e.name; throw x; } };
     // Copias en este aparato, para no volver a bajar lo mismo (cada archivo nuevo lleva otro nombre).
     const cx = base('fotoviva-copias', [['a']]);
+    let lleno = false; // sin espacio para guardar copias: ya no se adelanta nada
     const copia = {
       dame: (r) => cx('a', 'readonly', t => t.objectStore('a').get(r)).catch(() => null),
-      guarda: (r, b) => cx('a', 'readwrite', t => { t.objectStore('a').put(b, r); }).catch(() => {}),
+      // Si ya no hay espacio, quita los otros videos guardados y vuelve a intentar; si ni así, el video se ve igual pero no se guarda.
+      guarda: async (r, b) => {
+        const pon = () => cx('a', 'readwrite', t => { t.objectStore('a').put(b, r); });
+        try { await pon(); } catch (e) {
+          await cx('a', 'readwrite', t => { const s = t.objectStore('a'); s.getAllKeys().onsuccess = (x) => x.target.result.forEach(k => /\/video/.test(k) && s.delete(k)); }).catch(() => {});
+          await pon().catch((x) => { lleno = true; console.warn('copia', x); });
+        }
+      },
       limpia: (vivas) => cx('a', 'readwrite', t => { const s = t.objectStore('a'); s.getAllKeys().onsuccess = (e) => e.target.result.forEach(k => vivas.has(k) || s.delete(k)); }).catch(() => {})
     };
     const aPub = (f) => ({ ...f.datos, id: f.id, nombre: f.nombre, mini: f.mini, publicada: f.publicada, creado: f.creado, actualizado: f.actualizado });
@@ -80,6 +89,42 @@
     async function bajar(r) {
       const c = await copia.dame(r); if (c) return c;
       const { data, error } = await caja().download(r); err(error); copia.guarda(r, data); return data;
+    }
+    // Baja un archivo completo y avisa cuánto lleva (0 a 1). Si se corta el internet, sigue donde se quedó.
+    async function bajarTodo(r, total, avisar) {
+      let trozos = [], n = 0, fallas = 0, tipo = 'video/mp4';
+      for (;;) {
+        const antes = n;
+        try {
+          const { data, error } = await caja().createSignedUrl(r, 3600); err(error);
+          const res = await fetch(data.signedUrl, n ? { headers: { Range: `bytes=${n}-` } } : {});
+          if (!res.ok) throw new Error('bajar ' + res.status);
+          if (n && res.status !== 206) { trozos = []; n = 0; }
+          tipo = res.headers.get('content-type') || tipo; if (!total) total = n + (+res.headers.get('content-length') || 0);
+          const lector = res.body.getReader();
+          for (;;) { const { done, value } = await lector.read(); if (done) break; trozos.push(value); n += value.length; if (total) avisar(Math.min(1, n / total)); }
+          if (total && n < total) throw new Error('incompleto');
+          return new Blob(trozos, { type: tipo });
+        } catch (e) {
+          fallas = n > antes ? 1 : fallas + 1; if (fallas > 3) throw e;
+          if (fallas === 3) { trozos = []; n = 0; } // último intento, desde cero
+          await new Promise(ok => setTimeout(ok, 700 * 2 ** fallas));
+        }
+      }
+    }
+    const enCamino = new Map(); // descargas que ya van, para no pedir dos veces el mismo video
+    function traerVideo(p, avisar) {
+      const r = ruta(p, 'video'); let b = enCamino.get(r);
+      if (!b) {
+        b = { oyen: new Set(), n: 0 }; enCamino.set(r, b);
+        b.promesa = (async () => {
+          const c = await copia.dame(r); if (c) return c;
+          const d = await bajarTodo(r, p.pesoVideo, x => { b.n = x; b.oyen.forEach(f => f(x)); });
+          copia.guarda(r, d); return d;
+        })().finally(() => enCamino.delete(r));
+      }
+      if (avisar) { b.oyen.add(avisar); if (b.n) avisar(b.n); }
+      return b.promesa;
     }
     const yo = {
       modo: 'nube',
@@ -140,10 +185,21 @@
         const bien = r.filter(Boolean); if (l.length && !bien.length) throw new Error('marcas'); // hay fotos, pero no bajaron
         return bien;
       },
-      async urlVideo(id) {
-        const p = conocidas.get(id), r = ruta(p, 'video'); const c = await copia.dame(r);
-        if (c || (p.pesoVideo && p.pesoVideo <= DIRECTO)) return URL.createObjectURL(c || await bajar(r));
-        const { data, error } = await caja().createSignedUrl(r, 6 * 3600); err(error); return data.signedUrl;
+      // Siempre completo antes de tocarlo, para que corra sin cortes. avisar(0..1) dice cuánto lleva.
+      async urlVideo(id, avisar) {
+        return URL.createObjectURL(await traerVideo(conocidas.get(id), avisar));
+      },
+      // Con Wi-Fi va bajando de una vez los videos más nuevos. Con datos del celular solo se baja el que se escanea.
+      async adelantar(pubs, sigue) {
+        const c = navigator.connection; if (!c || c.saveData || lleno || !['wifi', 'ethernet'].includes(c.type)) return;
+        let resto = ADELANTO.peso;
+        for (const p of pubs.slice(0, ADELANTO.fotos)) {
+          if (!p.pesoVideo || p.pesoVideo > resto || await copia.dame(ruta(p, 'video'))) continue;
+          while (enCamino.size) await Promise.allSettled([...enCamino.values()].map(b => b.promesa)); // primero lo que se está escaneando
+          if (!sigue() || lleno) return;
+          if (await copia.dame(ruta(p, 'video'))) continue; // acaba de llegar por el escáner
+          resto -= p.pesoVideo; await traerVideo(p).catch(() => {});
+        }
       },
       videoLocal: (id) => local.medio(id, 'video'),
       // Lo que se creó antes solo en este celular y todavía no está en la nube.

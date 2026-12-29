@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Foto Viva</title>
+<title>Fotiki</title><!-- El nombre de la app se cambia solo aquí -->
 <meta name="description" content="Apunta la cámara a una foto y mira su video encima.">
 <meta name="theme-color" content="#2b18c9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b18c9'/%3E%3Crect x='14' y='12' width='36' height='40' rx='3' fill='%23fff'/%3E%3Cpath d='M26 22l16 9-16 9z' fill='%23ff5a36'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=0.5">
+<link rel="stylesheet" href="css/estilos.css?v=0.6">
 </head>
 <body>
 
 <!-- Entrar (solo con nube) -->
 <main id="v-entrar" class="vista entrar" hidden>
-  <h1>Foto Viva</h1>
+  <h1 data-nombre></h1>
   <form id="enForma"><label class="campo"><span>Correo</span><input id="enCorreo" type="email" autocomplete="username" required></label>
     <label class="campo"><span>Contraseña</span><input id="enClave" type="password" autocomplete="current-password" minlength="6" required></label>
     <p class="aviso" id="enAviso" role="alert" hidden></p>
@@ -25,7 +25,7 @@
 
 <!-- Inicio -->
 <main id="v-inicio" class="vista inicio" hidden>
-  <header><h1>Foto Viva</h1><a class="ico" href="#ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></a></header>
+  <header><h1 data-nombre></h1><a class="ico" href="#ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></a></header>
   <svg class="dibujo" viewBox="0 0 360 300" role="img" aria-label="Un celular apunta a una foto impresa y el globo de la foto sale volando">
     <g transform="rotate(-7 180 200)"><rect x="52" y="112" width="256" height="172" rx="6" fill="#fff"/><rect x="62" y="122" width="236" height="152" fill="#8fd3ff"/><path d="M62 236l60-52 46 38 40-30 90 62v20H62z" fill="#1e9e6a"/><path d="M62 252l80-24 70 20 86-12v38H62z" fill="#14794f"/><circle cx="262" cy="150" r="13" fill="#ffd21f"/></g>
     <rect x="98" y="16" width="150" height="262" rx="22" fill="#120a4d"/><rect x="106" y="26" width="134" height="242" rx="14" fill="#5fbdf5"/>
@@ -35,12 +35,12 @@
   </svg>
   <p class="lema">Apunta tu cámara a una foto y mira cómo cobra vida.</p>
   <nav><a class="btn grande sol" href="#escanear"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/></svg>Escanear</a>
-  <a class="btn grande claro solo-admin" href="#crear"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Crear</a></nav>
+  <a class="btn grande claro solo-admin" href="#crear"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Crear una fotiki</a></nav>
 </main>
 
 <!-- Mis fotos -->
 <main id="v-crear" class="vista papel" hidden>
-  <header><a class="ico" href="#inicio" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Mis fotos</h1></header>
+  <header><a class="ico" href="#inicio" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Mis fotikis</h1></header>
   <div class="ancho">
     <div class="nuevas">
       <button class="nueva" id="nuevaNormal"><b>Foto con video</b><span>Subes una foto y acomodas un video encima.</span></button>
@@ -48,7 +48,7 @@
     </div>
     <div class="subir-nube" id="porSubir" hidden><b id="porSubirT"></b><button class="btn sol" id="porSubirB">Subirlas a la nube</button></div>
     <div id="lista"></div>
-    <p class="nota" id="notaLugar">Por ahora tus fotos y videos se guardan solo en este navegador, y el escáner las encuentra aquí mismo.</p>
+    <p class="nota" id="notaLugar">Por ahora tus fotikis se guardan solo en este navegador, y el escáner las encuentra aquí mismo.</p>
   </div>
 </main>
 
@@ -97,7 +97,8 @@
   </section>
   <section id="escVista" hidden>
     <video id="escCamara" muted playsinline></video>
-    <div class="plano" id="escPlano" hidden><div class="caja" id="escCaja"><video id="escVideo" playsinline></video></div></div>
+    <div class="plano" id="escPlano" hidden><div class="caja" id="escCaja"><video id="escVideo" playsinline></video></div>
+      <div id="escCarga" aria-hidden="true"><b></b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><u></u></div></div>
     <div id="escMarco" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <p id="escTexto" role="status"></p>
     <div class="arriba"><button class="ico" id="escCerrar" aria-label="Cerrar la cámara"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="ico" id="escSonido" aria-pressed="false" aria-label="Quitar sonido"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z"/><path class="on" d="M15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button></div>
@@ -130,21 +131,21 @@
     <p><b id="prPeso"></b> <span id="prCabe"></span></p>
     <p class="nota" id="prOriginal"></p>
   </div>
-  <div class="pracc" id="prAcc"><button class="btn grande sol" id="prOk"></button><button class="enlace" id="prRec">Volver a lo recomendado</button><button class="enlace" id="prSin"></button></div>
+  <div class="pracc" id="prAcc"><button class="btn grande sol" id="prOk"></button><button class="enlace" id="prRec"></button><button class="enlace" id="prSin"></button></div>
   <div class="prcuerpo" id="prProg" hidden><h2>Ajustando tu video… <span id="prCiento"></span></h2><progress id="prBarra" max="100"></progress><p class="nota">Se hace en tu celular. No cierres esta pantalla.</p><button class="btn" id="prParar">Cancelar</button></div>
 </dialog>
 
 <dialog id="dlg"><h2 id="dlgT"></h2><p id="dlgP"></p><progress id="dlgB" max="100" hidden></progress><div id="dlgA"></div></dialog>
 
 <script type="importmap">{"imports":{"mediabunny":"./vendor/video/mediabunny.min.js"}}</script>
-<script src="js/config.js?v=0.5"></script>
-<script src="js/medios.js?v=0.5"></script>
-<script src="vendor/supabase.js?v=0.5"></script>
-<script src="js/almacen.js?v=0.5"></script>
-<script src="js/marca.js?v=0.5"></script>
-<script src="js/escaner.js?v=0.5"></script>
-<script src="js/preparar.js?v=0.5"></script>
-<script src="js/editor.js?v=0.5"></script>
-<script src="js/app.js?v=0.5"></script>
+<script src="js/config.js?v=0.6"></script>
+<script src="js/medios.js?v=0.6"></script>
+<script src="vendor/supabase.js?v=0.6"></script>
+<script src="js/almacen.js?v=0.6"></script>
+<script src="js/marca.js?v=0.6"></script>
+<script src="js/escaner.js?v=0.6"></script>
+<script src="js/preparar.js?v=0.6"></script>
+<script src="js/editor.js?v=0.6"></script>
+<script src="js/app.js?v=0.6"></script>
 </body>
 </html>

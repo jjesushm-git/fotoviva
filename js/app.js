@@ -4,6 +4,7 @@
   const vistas = ['entrar', 'inicio', 'crear', 'editar', 'escanear', 'ajustes'];
   const SOLO_ADMIN = ['crear', 'editar'];
   let sesion = null, lista = false;
+  document.querySelectorAll('[data-nombre]').forEach(n => { n.textContent = document.title; }); // el nombre vive en <title>
   const crea = (t, c, txt) => { const n = document.createElement(t); if (c) n.className = c; if (txt) n.textContent = txt; return n; };
 
   // Aviso con botones. acciones: [[texto, valor, clase]]
@@ -49,11 +50,11 @@
       bot('Editar', async () => { if (A.modo === 'nube') avance('Abriendo…', null); await window.Editor.abrir(p.id); if (A.modo === 'nube') cerrarAviso(); });
       if (p.magica) bot('Descargar foto', async () => window.Editor.descargarFoto(p, await A.medio(p.id, 'foto')));
       bot('Borrar', async () => {
-        if (await preguntar('¿Borrar esta foto?', `Se borran "${p.nombre}" y su video. No se pueden recuperar.`, [['Sí, borrar', true, 'rojo'], ['No', false]])) { await A.borrar(p.id); await pintarLista(); }
+        if (await preguntar('¿Borrar esta fotiki?', `Se borran "${p.nombre}" y su video. No se pueden recuperar.`, [['Sí, borrar', true, 'rojo'], ['No', false]])) { await A.borrar(p.id); await pintarLista(); }
       });
       a.append(im, t, c); return a;
     }));
-    if (A.porSubir) { const f = await A.porSubir(); $('porSubir').hidden = !f.length; $('porSubirT').textContent = f.length === 1 ? 'Tienes 1 foto guardada solo en este celular.' : `Tienes ${f.length} fotos guardadas solo en este celular.`; }
+    if (A.porSubir) { const f = await A.porSubir(); $('porSubir').hidden = !f.length; $('porSubirT').textContent = f.length === 1 ? 'Tienes 1 fotiki guardada solo en este celular.' : `Tienes ${f.length} fotikis guardadas solo en este celular.`; }
   }
   const medir = async (b) => { const v = document.createElement('video'), u = URL.createObjectURL(b); v.muted = true; try { return await window.Medios.abrirVideo(v, u); } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); } };
   $('porSubirB').onclick = async () => {
@@ -130,13 +131,13 @@
     if (v === 'ajustes') { $('ajCuenta').hidden = A.modo !== 'nube'; if (A.modo === 'nube') $('ajCorreo').textContent = `${sesion.email} · ${sesion.rol === 'admin' ? 'Admin' : 'Usuario'}`; pintarUsuarios(); }
   }
   function fallaGuardar(e) {
-    console.warn(e); if (A.modo === 'nube') return preguntar('No pude abrir las fotos', 'Revisa tu internet y vuelve a intentar.', [['Entendido', true, 'sol']]);
-    preguntar('No pude abrir tus fotos', 'Este navegador no deja guardar. Si estás en modo incógnito, abre la página en una ventana normal.', [['Entendido', true, 'sol']]);
+    console.warn(e); if (A.modo === 'nube') return preguntar('No pude abrir las fotikis', 'Revisa tu internet y vuelve a intentar.', [['Entendido', true, 'sol']]);
+    preguntar('No pude abrir tus fotikis', 'Este navegador no deja guardar. Si estás en modo incógnito, abre la página en una ventana normal.', [['Entendido', true, 'sol']]);
   }
 
   $('ajVersion').textContent = `Versión ${window.VERSION_APP.num} · ${window.VERSION_APP.fecha}`;
   $('notaLugar').hidden = A.modo === 'nube'; $('enCrear').hidden = !A.registro;
-  $('ajLugar').textContent = A.modo === 'nube' ? 'En la nube. Solo quienes tienen cuenta pueden escanear y ver lo publicado.' : 'En este navegador. Nadie más puede ver tus fotos ni tus videos, y no aparecen en otros aparatos.';
+  $('ajLugar').textContent = A.modo === 'nube' ? 'En la nube. Solo quienes tienen cuenta pueden escanear y ver lo publicado.' : 'En este navegador. Nadie más puede ver tus fotikis, y no aparecen en otros aparatos.';
   $('nuevaNormal').onclick = () => window.Editor.nueva(false);
   $('nuevaMagica').onclick = () => window.Editor.nueva(true);
   window.UI = { preguntar, avance, cerrarAviso, pintarLista, subiendo };

@@ -2,8 +2,8 @@
 // Convierte con las funciones del propio navegador (WebCodecs) por medio de Mediabunny.
 (function () {
   const M = window.Medios; const $ = (id) => document.getElementById(id);
-  const NIVELES = [{ p: 1080, bps: 6e6 }, { p: 720, bps: 3e6 }, { p: 480, bps: 1.3e6 }];
-  const AUDIO = 128e3, CORTO = 30, LIGERO = 12e6, MINIMO = .5, UNION = 1.2; // segundos y bytes recomendados
+  const NIVELES = [{ p: 1080, bps: 5.5e6 }, { p: 720, bps: 3e6 }, { p: 480, bps: 1.3e6 }];
+  const AUDIO = 128e3, CORTO = 30, TOPE = 60, LIGERO = 12e6, MINIMO = .5, UNION = 1.2; // segundos y bytes recomendados
   const lim = (n, a, b) => Math.min(b, Math.max(a, n));
   const mb = (b) => b < 1e6 ? '1 MB' : b < 9.95e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e6) + ' MB';
   const reloj = (t) => { const d = Math.round(t * 100) / 100; return `${Math.floor(d / 60)}:${(d % 60).toFixed(2).padStart(5, '0')}`; };
@@ -48,7 +48,8 @@
     const url = URL.createObjectURL(archivo); const v = $('prVideo');
     let d; try { d = await M.abrirVideo(v, url); } catch (e) { URL.revokeObjectURL(url); throw e; }
     if (!d.dur) d.dur = await duracion(v);
-    p = { archivo, url, limite, fijo, ...d, corto: Math.min(d.w, d.h), fps: 0, puede: true };
+    if (!d.dur) { URL.revokeObjectURL(url); throw new Error('sin duración'); }
+    p = { archivo, url, limite, fijo, ...d, corto: Math.min(d.w, d.h), fps: 0, largo: d.dur > TOPE + .5 };
     cargar().then(async B => { // cuadros por segundo del original: a más de 32 se baja a 30
       const yo = p; const i = new B.Input({ source: new B.BlobSource(archivo), formats: B.ALL_FORMATS });
       const t = await i.getPrimaryVideoTrack(); const c = await t.getCodec(), s = await t.computePacketStats(120); i.dispose(); if (p !== yo) return;
@@ -57,10 +58,10 @@
     p.niveles = NIVELES.filter(n => n.p < p.corto - 20).map(n => ({ ...n, r: n.p + 'p' }));
     const tope = NIVELES.find(n => n.p <= p.corto + 20) || NIVELES[2];
     if (p.corto <= 1100) p.niveles.unshift({ p: p.corto, bps: tope.bps, r: (Math.abs(p.corto - tope.p) <= 20 ? tope.p : p.corto) + 'p', igual: true });
-    p.rec = recomendado(); Object.assign(p, p.rec);
+    p.rec = recomendado(); Object.assign(p, p.rec); p.nivel = p.niveles[0].p; // abre en la mejor (1080p); la recomendada queda a un toque
     $('prTitulo').textContent = titulo || 'Prepara tu video'; $('prAviso').hidden = true; $('prProg').hidden = true; $('prCuerpo').hidden = $('prAcc').hidden = false;
     $('prOriginal').textContent = `Tu video: ${p.w} × ${p.h}, ${reloj(p.dur)}, ${mb(archivo.size)}. El original no se toca.`;
-    $('prRes').replaceChildren(...p.niveles.map(n => { const b = document.createElement('button'); b.dataset.p = n.p; b.textContent = n.r; if (n.p === p.rec.nivel) { const s = document.createElement('small'); s.textContent = 'Recomendada'; b.append(s); } return b; }));
+    $('prRes').replaceChildren(...p.niveles.map(n => { const b = document.createElement('button'); b.dataset.p = n.p; b.textContent = n.r; b.append(document.createElement('small')); return b; }));
     $('prep').showModal(); pintar(); v.muted = true; v.currentTime = p.ini; v.play().catch(() => {}); tira();
     return new Promise(ok => { p.listo = ok; });
   }
@@ -75,23 +76,23 @@
   const nivel = () => p.niveles.find(n => n.p === p.nivel);
   const entero = () => p.ini < .05 && p.fin > p.dur - .05;
   // Ya viene bien: no hace falta convertir. (raro: formato que no todos los celulares abren)
-  const talCual = () => !p.raro && entero() && nivel().igual && (p.archivo.size <= LIGERO || p.archivo.size <= estimado() * 1.15) && !(p.limite && p.archivo.size > p.limite);
-  function velocidad() { const suya = p.archivo.size * 8 / p.dur - AUDIO; const n = nivel(); return Math.round(Math.max(3e5, n.igual ? Math.min(n.bps, suya) : Math.min(n.bps, suya))); }
-  function estimado() { return (velocidad() + AUDIO) * (p.fin - p.ini) / 8; }
+  const talCual = (n = nivel()) => !p.raro && entero() && n.igual && (p.archivo.size <= LIGERO || p.archivo.size <= estimado(n) * 1.15) && !(p.limite && p.archivo.size > p.limite);
+  function velocidad(n = nivel()) { const suya = p.archivo.size * 8 / p.dur - AUDIO; return Math.round(Math.max(3e5, Math.min(n.bps, suya))); }
+  function estimado(n = nivel()) { return (velocidad(n) + AUDIO) * (p.fin - p.ini) / 8; }
+  const pesoDe = (n = nivel()) => talCual(n) ? p.archivo.size : estimado(n);
 
   function pintar() {
-    const largo = p.fin - p.ini; const peso = talCual() ? p.archivo.size : estimado(); const pasa = p.limite && peso > p.limite * .97;
+    const largo = p.fin - p.ini; const peso = pesoDe(); const pasa = p.limite && peso > p.limite * .97;
     $('prIni').style.left = p.ini / p.dur * 100 + '%'; $('prFin').style.left = p.fin / p.dur * 100 + '%';
     $('prAntes').style.width = p.ini / p.dur * 100 + '%'; $('prDespues').style.left = p.fin / p.dur * 100 + '%';
     for (const [id, t] of [['prIni', p.ini], ['prFin', p.fin]]) { $(id).setAttribute('aria-valuenow', t.toFixed(1)); $(id).setAttribute('aria-valuemax', p.dur.toFixed(1)); $(id).setAttribute('aria-valuetext', reloj(t)); }
-    $('prIniT').textContent = reloj(p.ini); $('prFinT').textContent = reloj(p.fin); $('prLargo').textContent = `Dura ${largo.toFixed(1)} segundos`;
-    document.querySelectorAll('#prRes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.p === p.nivel));
-    const rec = Math.abs(p.ini - p.rec.ini) < .05 && Math.abs(p.fin - p.rec.fin) < .05 && p.nivel === p.rec.nivel;
-    $('prPeso').textContent = talCual() ? `Pesa ${mb(peso)} y ya está bien así.` : `Va a pesar más o menos ${mb(peso)}.`;
+    $('prIniT').textContent = reloj(p.ini); $('prFinT').textContent = reloj(p.fin); $('prLargo').textContent = `Dura ${largo.toFixed(1)} s (máximo ${TOPE})`;
+    document.querySelectorAll('#prRes button').forEach((b, i) => { b.setAttribute('aria-pressed', +b.dataset.p === p.nivel); b.lastChild.textContent = mb(pesoDe(p.niveles[i])); });
+    $('prPeso').textContent = talCual() ? `Pesa ${mb(peso)} y ya está bien así.` : `Va a pesar unos ${mb(peso)}.`;
     $('prCabe').textContent = pasa ? `Pasa del máximo de ${mb(p.limite)}. Acórtalo o baja la resolución.` : peso <= LIGERO ? 'Abre rápido al escanear.' : 'Cabe, pero tarda más en abrir al escanear.';
     $('prCabe').classList.toggle('mal', !!pasa); $('prOk').disabled = !!pasa;
-    $('prOk').textContent = rec ? 'Usar lo recomendado' : 'Usar estos ajustes'; $('prRec').hidden = rec;
-    $('prSin').hidden = talCual() || (p.limite && p.archivo.size > p.limite); $('prSin').textContent = `Usar el original (${mb(p.archivo.size)})`;
+    $('prOk').textContent = 'Usar este video'; $('prRec').hidden = p.nivel === p.rec.nivel; $('prRec').textContent = `Recomendado: ${p.rec.nivel}p`;
+    $('prSin').hidden = talCual() || p.largo || (p.limite && p.archivo.size > p.limite); $('prSin').textContent = `Usar original (${mb(p.archivo.size)})`;
   }
 
   // Cuadritos del video para ubicarse al cortar.
@@ -109,9 +110,12 @@
     v.removeAttribute('src'); v.load();
   }
 
+  // Lo más que puede durar el pedazo.
+  const tope = () => p.largo ? TOPE : p.dur;
   function cortar(cual, t) {
-    if (cual === 'prIni') { p.ini = lim(t, 0, p.fin - Math.min(MINIMO, p.dur)); if (p.fijo != null) p.ini = Math.min(p.ini, p.fijo); $('prVideo').currentTime = p.ini; }
-    else { p.fin = lim(t, p.ini + Math.min(MINIMO, p.dur), p.dur); if (p.fijo != null) p.fin = Math.min(p.dur, Math.max(p.fin, p.fijo + .5)); $('prVideo').currentTime = Math.max(p.ini, p.fin - .05); }
+    if (p.fijo != null) t = cual === 'prIni' ? Math.max(t, p.fijo + .5 - tope()) : Math.min(t, p.fijo + tope()); // sin soltar el cuadro de la foto
+    if (cual === 'prIni') { p.ini = lim(t, 0, p.fin - Math.min(MINIMO, p.dur)); if (p.fijo != null) p.ini = Math.min(p.ini, p.fijo); if (p.fin - p.ini > tope()) p.fin = p.ini + tope(); $('prVideo').currentTime = p.ini; }
+    else { p.fin = lim(t, p.ini + Math.min(MINIMO, p.dur), p.dur); if (p.fijo != null) p.fin = Math.min(p.dur, Math.max(p.fin, p.fijo + .5)); if (p.fin - p.ini > tope()) p.ini = p.fin - tope(); $('prVideo').currentTime = Math.max(p.ini, p.fin - .05); }
     pintar();
   }
   for (const id of ['prIni', 'prFin']) {
@@ -134,7 +138,7 @@
   })();
   $('prVideo').onclick = () => { const v = $('prVideo'); v.paused ? (v.muted = false, v.play().catch(() => {})) : v.pause(); };
   $('prRes').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { p.nivel = +b.dataset.p; pintar(); } };
-  $('prRec').onclick = () => { Object.assign(p, p.rec); $('prVideo').currentTime = p.ini; pintar(); };
+  $('prRec').onclick = () => { p.nivel = p.rec.nivel; pintar(); if (!$('prOk').disabled) $('prOk').click(); }; // en un toque, con el pedazo ya elegido
 
   function terminar(r) {
     const yo = p; p = null; const v = $('prVideo'); v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(yo.url);
@@ -151,7 +155,11 @@
     if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { if (p === yo) yo.vela = w; else w.release(); }).catch(() => {});
     const n = nivel(), k = n.igual ? 1 : n.p / yo.corto; const desde = yo.ini; let texto;
     try {
-      const r = await convertir(yo.archivo, { ini: yo.ini, fin: yo.fin, w: yo.w * k, h: yo.h * k, bps: velocidad(), fps: yo.fps }, avance, yo.control);
+      const o = { ini: yo.ini, fin: yo.fin, w: yo.w * k, h: yo.h * k, bps: velocidad(), fps: yo.fps };
+      let r = await convertir(yo.archivo, o, avance, yo.control);
+      if (yo.limite && r.blob.size > yo.limite) { // el celular se pasó del peso pedido: una vuelta más, más ligera
+        avance(0); r = await convertir(yo.archivo, { ...o, bps: Math.round(o.bps * yo.limite / r.blob.size * .85) }, avance, yo.control);
+      }
       const f = new File([r.blob], yo.archivo.name ? yo.archivo.name.replace(/\.[^.]+$/, '') + '.mp4' : 'video.mp4', { type: 'video/mp4' });
       const pr = document.createElement('video'); pr.muted = true; const u = URL.createObjectURL(f); // que de verdad se pueda ver
       let d; try { d = await M.abrirVideo(pr, u); } finally { pr.removeAttribute('src'); pr.load(); URL.revokeObjectURL(u); }
@@ -160,7 +168,7 @@
       texto = `Quedó en ${mb(f.size)} y el máximo es ${mb(yo.limite)}. Acórtalo un poco más o baja la resolución.`;
     } catch (e) {
       console.warn('preparar', e);
-      if (!yo.control.cancelado) texto = 'Este aparato no pudo convertir ese video. ' + (yo.limite && yo.archivo.size > yo.limite ? 'Recórtalo con la app de Galería de tu celular y vuelve a elegirlo.' : 'Puedes usar el original completo.');
+      if (!yo.control.cancelado) texto = 'Este aparato no pudo convertir ese video. ' + (yo.largo ? `Dura más de ${TOPE} segundos, así que recórtalo con la app de Galería de tu celular y vuelve a elegirlo.` : yo.limite && yo.archivo.size > yo.limite ? 'Recórtalo con la app de Galería de tu celular y vuelve a elegirlo.' : 'Puedes usar el original completo.');
     }
     yo.control = null; yo.convirtiendo = false; if (yo.vela) { yo.vela.release().catch(() => {}); yo.vela = null; }
     $('prProg').hidden = true; $('prCuerpo').hidden = $('prAcc').hidden = false; $('prAviso').textContent = texto || ''; $('prAviso').hidden = !texto; pintar(); $('prVideo').play().catch(() => {});
