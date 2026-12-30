@@ -3,13 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fotiki</title><!-- El nombre de la app se cambia solo aquí -->
+<title>Fotiki</title><!-- El nombre se cambia aquí, en manifest.webmanifest y en window.INSTALAR (abajo) -->
 <meta name="description" content="Apunta la cámara a una foto y mira su video encima.">
 <meta name="theme-color" content="#2b18c9">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fotiki">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b18c9'/%3E%3Crect x='14' y='12' width='36' height='40' rx='3' fill='%23fff'/%3E%3Cpath d='M26 22l16 9-16 9z' fill='%23ff5a36'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=0.7">
+<link rel="stylesheet" href="css/estilos.css?v=0.8">
 </head>
 <body>
 
@@ -21,6 +25,7 @@
     <p class="aviso" id="enAviso" role="alert" hidden></p>
     <button class="btn grande sol" id="enBoton">Entrar</button><button class="btn claro" type="button" id="enCrear" hidden>Crear mi cuenta</button>
     <button class="enlace" type="button" id="enOlvide">Olvidé mi contraseña</button></form>
+  <button class="btn chico inst-abrir" type="button" data-instalar hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></svg>Instalar la app</button>
 </main>
 
 <!-- Inicio -->
@@ -35,7 +40,8 @@
   </svg>
   <p class="lema">Apunta tu cámara a una foto y mira cómo cobra vida.</p>
   <nav><a class="btn grande sol" href="#escanear"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/></svg>Escanear</a>
-  <a class="btn grande claro solo-admin" href="#crear"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Crear una fotiki</a></nav>
+  <a class="btn grande claro solo-admin" href="#crear"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Crear una fotiki</a>
+  <button class="btn chico inst-abrir" type="button" data-instalar hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></svg>Instalar la app</button></nav>
 </main>
 
 <!-- Mis fotos -->
@@ -111,6 +117,8 @@
   <div class="ancho">
     <section id="ajCuenta" hidden><h2>Tu cuenta</h2><p id="ajCorreo"></p><button class="btn" id="ajSalir">Salir</button></section>
     <section id="ajUsuarios" hidden><h2>Usuarios</h2><p class="aviso" id="usuariosE" hidden></p><div id="usuarios"></div><button class="btn sol" id="usuarioNuevo">Agregar usuario</button></section>
+    <section data-instalada hidden><h2>App</h2><p>Ya está instalada en este celular. <button class="enlace" type="button" data-sin-icono>¿No ves el ícono?</button></p></section>
+    <button class="btn sol inst-ajustes" type="button" data-instalar hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></svg>Instalar la app</button>
     <h2>Dónde se guarda</h2><p id="ajLugar"></p><h2>Versión</h2><p id="ajVersion"></p></div>
 </main>
 
@@ -138,15 +146,17 @@
 <dialog id="dlg"><h2 id="dlgT"></h2><p id="dlgP"></p><progress id="dlgB" max="100" hidden></progress><div id="dlgA"></div></dialog>
 
 <script type="importmap">{"imports":{"mediabunny":"./vendor/video/mediabunny.min.js"}}</script>
-<script src="js/config.js?v=0.7"></script>
-<script src="js/medios.js?v=0.7"></script>
-<script src="vendor/supabase.js?v=0.7"></script>
-<script src="js/almacen.js?v=0.7"></script>
-<script src="js/marca.js?v=0.7"></script>
-<script src="js/firme.js?v=0.7"></script>
-<script src="js/escaner.js?v=0.7"></script>
-<script src="js/preparar.js?v=0.7"></script>
-<script src="js/editor.js?v=0.7"></script>
-<script src="js/app.js?v=0.7"></script>
+<script>window.INSTALAR = { nombre: "Fotiki", icono: "Fotiki" };</script>
+<script src="js/instalar.js?v=0.8"></script>
+<script src="js/config.js?v=0.8"></script>
+<script src="js/medios.js?v=0.8"></script>
+<script src="vendor/supabase.js?v=0.8"></script>
+<script src="js/almacen.js?v=0.8"></script>
+<script src="js/marca.js?v=0.8"></script>
+<script src="js/firme.js?v=0.8"></script>
+<script src="js/escaner.js?v=0.8"></script>
+<script src="js/preparar.js?v=0.8"></script>
+<script src="js/editor.js?v=0.8"></script>
+<script src="js/app.js?v=0.8"></script>
 </body>
 </html>
