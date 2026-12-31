@@ -13,7 +13,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b18c9'/%3E%3Crect x='14' y='12' width='36' height='40' rx='3' fill='%23fff'/%3E%3Cpath d='M26 22l16 9-16 9z' fill='%23ff5a36'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;700;800&display=swap">
-<link rel="stylesheet" href="css/estilos.css?v=0.8">
+<link rel="stylesheet" href="css/estilos.css?v=0.9">
 </head>
 <body>
 
@@ -63,7 +63,7 @@
   <header><button class="ico" id="edVolver" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <input id="edNombre" maxlength="40" aria-label="Nombre" autocomplete="off"><button class="btn sol" id="edPublicar">Publicar</button></header>
   <div class="escena" id="escena">
-    <div class="plano" id="edPlano" hidden><img id="edFoto" alt="Tu foto"><div class="caja" id="edCaja" hidden><video id="edVideo" muted loop playsinline></video><i class="asa" id="edAsa"></i></div></div>
+    <div class="plano" id="edPlano" hidden><img id="edFoto" alt="Tu foto"><div class="hoja" id="edHoja" hidden><img id="edBase" alt="Tu foto en el papel"><i class="orilla" id="edOrilla"><svg width="100%" height="100%" aria-hidden="true"><rect width="100%" height="100%"/></svg></i></div><div class="caja" id="edCaja" hidden><video id="edVideo" muted loop playsinline></video><i class="asa" id="edAsa"></i></div></div>
     <button class="btn chico girar" id="edGirar" hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.500-5.800"/><path d="M20.500 3v4.500H16"/></svg>Girar video</button>
     <button class="btn chico jugar" id="edJugar" hidden>Pausar</button>
     <div class="vacio" id="edVacio">
@@ -73,6 +73,15 @@
   </div>
   <div class="panel" id="edPanel">
     <p class="aviso" id="edAviso" role="status" hidden></p>
+    <section id="pFoto" hidden>
+      <h2>Tamaño para imprimir</h2>
+      <div class="opciones" id="papeles"><button data-p="2x3">HP Sprocket<small>5 × 7.6 cm</small></button><button data-p="libre">Como está</button></div>
+      <div><label class="desliza"><span>Acercar</span><input type="range" id="foZoom" min="0" max="100" step="0.5"><output id="foZoomO"></output></label>
+      <label class="desliza"><span>Inclinar</span><input type="range" id="foInclina" min="-45" max="45" step="0.5"><output id="foInclinaO"></output></label></div>
+      <div class="fila foacc"><button class="btn chico" id="foRotar">Rotar</button><button class="btn chico" id="foPapel"></button><button class="btn chico" id="foLlenar"></button></div>
+      <button class="btn" id="foGuardar">Guardar foto para imprimir</button>
+      <p class="nota" id="foPista"></p>
+    </section>
     <section id="pMagica" hidden>
       <h2>Cuadro que será la foto</h2>
       <div class="fila"><button class="btn chico" id="cuAntes" aria-label="Cuadro anterior">‹</button><input type="range" id="cuadro" min="0" max="1" step="0.001" value="0" aria-label="Momento del video"><button class="btn chico" id="cuDespues" aria-label="Cuadro siguiente">›</button></div>
@@ -90,9 +99,10 @@
     <section id="pVideo" hidden>
       <label class="interruptor"><span>Repetir el video sin parar</span><input type="checkbox" id="loop" role="switch"></label>
       <label class="interruptor"><span>Con sonido</span><input type="checkbox" id="sonido" role="switch"></label>
-      <div class="fila"><label class="btn chico" id="cbFoto" for="arFoto">Cambiar foto</label><label class="btn chico" for="arVideo">Cambiar video</label></div>
+      <div class="fila"><button class="btn chico" id="edAjustarFoto">Ajustar foto</button><label class="btn chico" id="cbFoto" for="arFoto">Cambiar foto</label><label class="btn chico" for="arVideo">Cambiar video</label></div>
     </section>
   </div>
+  <div class="pie" id="edPie" hidden><label class="btn grande sol" id="pieVideo" for="arVideo">2. Elige el video</label><button class="btn grande sol" id="pieListo">Listo</button></div>
 </main>
 
 <!-- Escáner -->
@@ -143,20 +153,21 @@
   <div class="prcuerpo" id="prProg" hidden><h2>Ajustando tu video… <span id="prCiento"></span></h2><progress id="prBarra" max="100"></progress><p class="nota">Se hace en tu celular. No cierres esta pantalla.</p><button class="btn" id="prParar">Cancelar</button></div>
 </dialog>
 
-<dialog id="dlg"><h2 id="dlgT"></h2><p id="dlgP"></p><progress id="dlgB" max="100" hidden></progress><div id="dlgA"></div></dialog>
+<dialog id="dlg"><h2 id="dlgT"></h2><figure id="dlgV" hidden><img id="dlgF" alt="Así saldrá tu foto"><i class="orilla"><svg width="100%" height="100%" aria-hidden="true"><rect width="100%" height="100%"/></svg></i></figure><p id="dlgP"></p><progress id="dlgB" max="100" hidden></progress><div id="dlgA"></div></dialog>
 
 <script type="importmap">{"imports":{"mediabunny":"./vendor/video/mediabunny.min.js"}}</script>
 <script>window.INSTALAR = { nombre: "Fotiki", icono: "Fotiki" };</script>
-<script src="js/instalar.js?v=0.8"></script>
-<script src="js/config.js?v=0.8"></script>
-<script src="js/medios.js?v=0.8"></script>
-<script src="vendor/supabase.js?v=0.8"></script>
-<script src="js/almacen.js?v=0.8"></script>
-<script src="js/marca.js?v=0.8"></script>
-<script src="js/firme.js?v=0.8"></script>
-<script src="js/escaner.js?v=0.8"></script>
-<script src="js/preparar.js?v=0.8"></script>
-<script src="js/editor.js?v=0.8"></script>
-<script src="js/app.js?v=0.8"></script>
+<script src="js/instalar.js?v=0.9"></script>
+<script src="js/config.js?v=0.9"></script>
+<script src="js/medios.js?v=0.9"></script>
+<script src="vendor/supabase.js?v=0.9"></script>
+<script src="js/almacen.js?v=0.9"></script>
+<script src="js/marca.js?v=0.9"></script>
+<script src="js/firme.js?v=0.9"></script>
+<script src="js/escaner.js?v=0.9"></script>
+<script src="js/preparar.js?v=0.9"></script>
+<script src="js/hoja.js?v=0.9"></script>
+<script src="js/editor.js?v=0.9"></script>
+<script src="js/app.js?v=0.9"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 // Siempre pide lo más nuevo a internet; la copia guardada solo se usa sin conexión.
 // Las otras apps de este sitio comparten el mismo almacén: aquí solo se tocan las copias que empiezan con PREFIJO.
 const PREFIJO = "fotiki-";
-const CACHE = PREFIJO + "0.8"; // igual que la versión en Ajustes
+const CACHE = PREFIJO + "0.9"; // igual que la versión en Ajustes
 const BASICOS = ["./", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png"];
 
 self.addEventListener("install", (e) => {

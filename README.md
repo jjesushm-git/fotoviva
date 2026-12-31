@@ -20,3 +20,7 @@ MindAR solo encuentra la foto; para seguirla sin temblar, `js/firme.js` la aline
 ## Instalar como app (0.8)
 
 `manifest.webmanifest`, los `icono-*.png` y `sw.js` permiten instalarla. `js/instalar.js` muestra el botón **Instalar la app** (Entrar, inicio y Ajustes): instala donde el navegador deja y, si no, enseña los pasos para Android o iPhone. `sw.js` solo borra copias que empiezan con `fotiki-`, porque todas las apps de este sitio comparten el almacén.
+
+## Foto para imprimir (0.9)
+
+Al elegir la foto, `js/hoja.js` la acomoda en el papel de la HP Sprocket (5 × 7.6 cm, 800 × 1200 px, igual que el editor de fotos). Esa misma imagen es la que se publica y la que reconoce la cámara. La orilla roja y las líneas punteadas solo salen en la vista previa.

@@ -8,8 +8,9 @@
   const crea = (t, c, txt) => { const n = document.createElement(t); if (c) n.className = c; if (txt) n.textContent = txt; return n; };
 
   // Aviso con botones. acciones: [[texto, valor, clase]]
-  function preguntar(titulo, texto, acciones) {
-    const d = $('dlg'); $('dlgT').textContent = titulo; $('dlgP').textContent = texto || ''; $('dlgP').hidden = !texto; $('dlgB').hidden = true;
+  // foto: dirección de una hoja 2x3 para enseñarla con su orilla punteada.
+  function preguntar(titulo, texto, acciones, foto) {
+    const d = $('dlg'); $('dlgT').textContent = titulo; $('dlgP').textContent = texto || ''; $('dlgP').hidden = !texto; $('dlgB').hidden = true; $('dlgV').hidden = !foto; if (foto) $('dlgF').src = foto; else $('dlgF').removeAttribute('src');
     return new Promise(ok => {
       const fin = (v) => { d.oncancel = null; if (d.open) d.close(); ok(v); };
       $('dlgA').replaceChildren(...acciones.map(([t, v, c]) => { const b = crea('button', 'btn ' + (c || ''), t); b.onclick = () => fin(v); return b; }));
@@ -30,7 +31,7 @@
   }
   // p: 0 a 100, o null si no se sabe cuánto falta.
   function avance(titulo, p) {
-    const d = $('dlg'); $('dlgT').textContent = titulo; $('dlgP').hidden = true; $('dlgA').replaceChildren(); $('dlgB').hidden = false; if (p == null) $('dlgB').removeAttribute('value'); else $('dlgB').value = p;
+    const d = $('dlg'); $('dlgT').textContent = titulo; $('dlgP').hidden = $('dlgV').hidden = true; $('dlgA').replaceChildren(); $('dlgB').hidden = false; if (p == null) $('dlgB').removeAttribute('value'); else $('dlgB').value = p;
     d.oncancel = (ev) => ev.preventDefault(); if (!d.open) d.showModal();
   }
   const cerrarAviso = () => { if ($('dlg').open) $('dlg').close(); };
@@ -48,7 +49,7 @@
       const c = crea('div', 'acc');
       const bot = (txt, fn) => { const b = crea('button', 'btn chico', txt); b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { console.warn(e); cerrarAviso(); preguntar('No se pudo', 'Revisa tu internet y vuelve a intentar.', [['Entendido', true, 'sol']]); } b.disabled = false; }; c.append(b); };
       bot('Editar', async () => { if (A.modo === 'nube') avance('Abriendo…', null); await window.Editor.abrir(p.id); if (A.modo === 'nube') cerrarAviso(); });
-      if (p.magica) bot('Descargar foto', async () => window.Editor.descargarFoto(p, await A.medio(p.id, 'foto')));
+      bot('Descargar foto', async () => window.Editor.descargarFoto(p, await A.medio(p.id, 'foto')));
       bot('Borrar', async () => {
         if (await preguntar('¿Borrar esta fotiki?', `Se borran "${p.nombre}" y su video. No se pueden recuperar.`, [['Sí, borrar', true, 'rojo'], ['No', false]])) { await A.borrar(p.id); await pintarLista(); }
       });
